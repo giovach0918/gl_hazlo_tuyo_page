@@ -1,0 +1,123 @@
+@baseUrl = http://localhost:3000/api
+@adminToken = REEMPLAZAR_CON_TOKEN_ADMIN
+@clientToken = REEMPLAZAR_CON_TOKEN_CLIENTE
+@codigoGuia = GL-XXXXXX
+
+### 1. Health Check (Servidor + MySQL 8.4)
+GET {{baseUrl}}/health
+Accept: application/json
+
+### 2. Listar Categorías (Público)
+GET {{baseUrl}}/categorias
+Accept: application/json
+
+### 3. Obtener Categoría por Slug (Público)
+GET {{baseUrl}}/categorias/masajeadores
+Accept: application/json
+
+### 4. Listar Productos Destacados (Público - verificar destacado: true/false real)
+GET {{baseUrl}}/productos?destacado=true
+Accept: application/json
+
+### 5. Detalle de Producto por Slug o SKU
+GET {{baseUrl}}/productos/ay1688
+Accept: application/json
+
+### 6. Login Administrador (Seed QA)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "correo": "admin@glhazlotuyo.com",
+  "password": "AdminGL2026!"
+}
+
+### 7. Registro de Nuevo Cliente (10% bienvenida habilitado)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "documento": "1020304050",
+  "nombres": "Laura",
+  "apellidos": "Martínez",
+  "telefono": "3001234567",
+  "correo": "laura.qa@glhazlotuyo.com",
+  "direccion": "Cra 15 # 85-20, Bogotá",
+  "password": "ClienteGL2026!",
+  "acepta_novedades": true
+}
+
+### 8. Perfil del Cliente Autenticado
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{clientToken}}
+
+### 9. Validar Cupón Público como Invitado (INVITADO8 -> 8%)
+POST {{baseUrl}}/cupones/validar
+Content-Type: application/json
+
+{
+  "codigo": "INVITADO8",
+  "subtotal": 89900
+}
+
+### 10. Validar Cupón Exclusivo como Invitado (VIP15 -> Debe responder 403)
+POST {{baseUrl}}/cupones/validar
+Content-Type: application/json
+
+{
+  "codigo": "VIP15",
+  "subtotal": 89900
+}
+
+### 11. Checkout como Invitado con Cupón Público (INVITADO8) y Precio Manipulado Ignorado
+POST {{baseUrl}}/pedidos
+Content-Type: application/json
+
+{
+  "items": [
+    {
+      "sku_producto": "GL-TERMO-LED-NEGRO",
+      "cantidad": 1,
+      "variante": "Negro Mate",
+      "precio": 100
+    }
+  ],
+  "nombre_destinatario": "Carlos Invitado",
+  "documento_destinatario": "1032456789",
+  "telefono_contacto": "3109876543",
+  "correo_contacto": "carlos.invitado@correo.com",
+  "direccion_envio": "Calle 100 # 19-61, Bogotá",
+  "codigo_cupon": "INVITADO8",
+  "total": 100
+}
+
+### 12. Checkout 1.ª Compra Cliente Registrado SIN Cupón (10% Bienvenida Automático)
+POST {{baseUrl}}/pedidos
+Authorization: Bearer {{clientToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    {
+      "sku_producto": "GL-FACIAL-AY1688",
+      "cantidad": 1,
+      "variante": "Blanco Perla"
+    }
+  ]
+}
+
+### 13. Rastreo Público por Código de Guía
+GET {{baseUrl}}/pedidos/rastreo/{{codigoGuia}}
+Accept: application/json
+
+### 14. Suscribir Correo al Newsletter
+POST {{baseUrl}}/newsletter/suscribir
+Content-Type: application/json
+
+{
+  "correo": "novedades.qa@glhazlotuyo.com"
+}
+
+### 15. Listar Todos los Pedidos (Solo Admin)
+GET {{baseUrl}}/pedidos
+Authorization: Bearer {{adminToken}}
