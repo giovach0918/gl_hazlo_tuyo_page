@@ -179,14 +179,43 @@ gl_hazlo_tuyo_page/
 
 ---
 
-## 📜 CONTRATOS TÉCNICOS Y REGLAS DE NEGOCIO INVIOLABLES
+## 📜 CONTRATOS TÉCNICOS, ESQUEMA REAL BD Y MAPA DE ENDPOINTS API
 
-### 1. Formato de Respuesta JSON Uniforme (Backend)
+### 1. Esquema Real Auditado de MySQL (`gl_hazlo_tuyo`, MySQL 8.4, `InnoDB`, `utf8mb4_0900_ai_ci`)
+- **`categoria`**: `id_categoria` (INT AI PK), `nombre_categoria` (UNIQUE), + `slug` (UNIQUE), `descripcion`, `imagen`.
+- **`cliente`**: `id_cliente` (INT AI PK), `documento` (VARCHAR(20) NOT NULL UNIQUE), `nombres`, `apellidos`, `telefono`, `correo` (UNIQUE), `direccion`, + `password_hash` (bcrypt), `rol` (`ENUM('cliente','admin')`), `descuento_bienvenida_usado` (BOOLEAN), `acepta_novedades` (BOOLEAN), `fecha_registro`.
+- **`producto`**: **`sku_producto` (VARCHAR(50) PK)**, `nombre_producto`, `descripcion`, `precio` (DECIMAL 10,2), `stock` (INT), `id_categoria` (FK), + `slug` (UNIQUE), `precio_anterior`, `imagen`, `destacado` (BOOLEAN), `variantes` (JSON).
+- **`pedido`**: `id_pedido` (INT AI PK), `fecha_orden`, `estado`, `total`, `id_cliente` (**INT NULL**, FK `fk_pedido_cliente` `ON DELETE SET NULL`), + snapshot de entrega (`nombre_destinatario`, `documento_destinatario`, `telefono_contacto`, `correo_contacto`, `direccion_envio`), `codigo_guia` (UNIQUE), `subtotal`, `descuento_aplicado`, `porcentaje_descuento`, `tipo_descuento` (`ENUM('ninguno','primera_compra','cupon')`), `id_cupon` (FK NULL).
+- **`detalle_pedido`**: `id_detalle` (INT AI PK), `id_pedido` (FK CASCADE), `sku_producto` (FK RESTRICT), `cantidad`, `precio_unitario`, `subtotal`, + `variante`.
+- **`cupon`** *(nueva)*: `id_cupon` (PK), `codigo` (UNIQUE), `descripcion`, `porcentaje_descuento`, `monto_minimo`, `solo_registrados`, `activo`, `usos_maximos`, `usos_actuales`, `fecha_inicio`, `fecha_fin`.
+- **`suscriptor_newsletter`** *(nueva)*: `id_suscriptor` (PK), `correo` (UNIQUE), `activo`, `fecha_suscripcion`.
+
+### 2. Mapa Maestro de Endpoints API REST (`backend/` → `/api`)
+| Módulo | Método y Ruta | Middleware | Propósito |
+| :--- | :--- | :--- | :--- |
+| **Salud & Docs** | `GET /api/health` / `GET /api-docs` | Público | Estado API/MySQL y Swagger interactivo |
+| **Auth** | `POST /api/auth/registro` · `POST /api/auth/login` | Público | Registro (`documento`, `correo`, `bcrypt`) y login JWT |
+| **Auth** | `GET /api/auth/perfil` | `auth` | Perfil actual + `descuento_bienvenida_usado` |
+| **Clientes** | `PUT /api/clientes/perfil` · `PUT /api/clientes/password` | `auth` | Actualizar datos personales y cambiar contraseña |
+| **Categorías** | `GET /api/categorias` · `GET /api/categorias/:slug` | Público | Listado y detalle de categorías |
+| **Categorías** | `POST/PUT/DELETE /api/categorias` | `auth` + `admin` | CRUD administrativo de categorías |
+| **Productos** | `GET /api/productos` (filtros `categoria`, `destacado`, `busqueda`) | Público | Catálogo filtrable |
+| **Productos** | `GET /api/productos/sku/:sku` · `GET /api/productos/slug/:slug` | Público | Consulta por SKU o por slug |
+| **Productos** | `POST/PUT/DELETE /api/productos/:sku` | `auth` + `admin` | CRUD administrativo de productos |
+| **Cupones** | `GET /api/cupones/activos` | Público | Cupones activos visibles |
+| **Cupones** | `POST /api/cupones/validar` | `optionalAuth` | Validar cupón (invitado o registrado) |
+| **Cupones** | `POST/PUT/DELETE /api/cupones` | `auth` + `admin` | CRUD administrativo de cupones |
+| **Pedidos** | `POST /api/pedidos` | `optionalAuth` | Checkout invitado o registrado (transacción `FOR UPDATE`) |
+| **Pedidos** | `GET /api/pedidos/mis-pedidos` | `auth` | Historial del cliente autenticado |
+| **Pedidos** | `GET /api/pedidos/rastreo/:codigoGuia` | Público | Rastreo público por `codigo_guia` |
+| **Newsletter** | `POST /api/newsletter/suscribir` | Público | Suscripción a novedades |
+
+### 3. Formato de Respuesta JSON Uniforme (Backend)
 - **Éxito:** `{ "ok": true, "message": "...", "data": { ... } }`
 - **Error:** `{ "ok": false, "message": "...", "errors": [ ... ] }`
 - **Seguridad:** Jamás devolver `password_hash` en ningún endpoint. Jamás exponer detalles internos SQL ni stack traces cuando `NODE_ENV=production`.
 
-### 2. Reglas de Descuento y Checkout (Calculadas 100 % en el Servidor)
+### 4. Reglas de Descuento y Checkout (Calculadas 100 % en el Servidor)
 1. **Compra como Invitado (`id_cliente = NULL`):**
    - No requiere registro ni token JWT.
    - Debe enviar datos obligatorios de entrega (`nombre_destinatario`, `documento_destinatario`, `telefono_contacto`, `correo_contacto`, `direccion_envio`).

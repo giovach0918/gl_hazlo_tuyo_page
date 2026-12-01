@@ -7,9 +7,10 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+# Dependencies & Builds (Monorepo)
+**/node_modules
+**/dist
+**/dist-ssr
 *.local
 
 # Editor directories and files
@@ -24,11 +25,10 @@ dist-ssr
 *.sln
 *.sw?
 
-# Environment
-.env
-.env.*
-!.env.example
+# Environment (Monorepo)
+**/.env
+**/.env.*
+!**/.env.example
 
 # Unprocessed images
 imagenes_sin_ajuste/
-
