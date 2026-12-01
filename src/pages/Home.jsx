@@ -12,8 +12,15 @@ import {
   PRODUCTS_DATA,
   TESTIMONIALS_DATA,
 } from '../data/mockData';
+import { useCart } from '../hooks/useCart';
 
 export default function Home({ onAddToCart }) {
+  const { addItem } = useCart();
+
+  const handleAddToCart = onAddToCart || ((product) => {
+    addItem(product, product.quantity || 1, true);
+  });
+
   return (
     <>
       {/* Banner Hero Principal */}
@@ -38,7 +45,7 @@ export default function Home({ onAddToCart }) {
         title="Productos Destacados"
         subtitle="Los artículos favoritos de nuestros clientes con garantía oficial y pago contra entrega."
         products={PRODUCTS_DATA}
-        onAddToCart={onAddToCart}
+        onAddToCart={handleAddToCart}
       />
 
       {/* Video Demostrativo */}

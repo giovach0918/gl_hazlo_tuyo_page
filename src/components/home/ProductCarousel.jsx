@@ -1,10 +1,11 @@
-import React, { useRef } from 'react';
-import { ProductCard } from './ProductCard';
-import { cn } from '../utils/cn';
+import React from 'react';
+import { ProductCard } from '../product/ProductCard';
+import { useCarousel } from '../../hooks/useCarousel';
+import { cn } from '../../utils/cn';
 
 /**
  * ProductCarousel Component
- * Carrusel interactivo y responsive de productos destacados.
+ * Carrusel interactivo y responsive de productos destacados con auto-play y pausa inteligente.
  *
  * @param {Object} props
  * @param {string} [props.title] Título de la sección de productos.
@@ -20,22 +21,17 @@ export const ProductCarousel = ({
   onAddToCart = () => {},
   className = '',
 }) => {
-  const carouselRef = useRef(null);
+  const { carouselRef, next, prev, handlers } = useCarousel({
+    autoPlay: true,
+    interval: 4000,
+    gap: 24,
+  });
 
   // Filtrar únicamente los productos destacados (isFeatured: true)
   const featuredProducts = React.useMemo(() => {
     const featured = products.filter((p) => p.isFeatured);
     return featured.length > 0 ? featured : products.slice(0, 5);
   }, [products]);
-
-  const scroll = (direction) => {
-    if (!carouselRef.current) return;
-    const scrollAmount = carouselRef.current.clientWidth * 0.8;
-    carouselRef.current.scrollBy({
-      left: direction === 'next' ? scrollAmount : -scrollAmount,
-      behavior: 'smooth',
-    });
-  };
 
   return (
     <section
@@ -63,7 +59,7 @@ export const ProductCarousel = ({
         {/* Flecha Anterior */}
         <button
           type="button"
-          onClick={() => scroll('prev')}
+          onClick={prev}
           aria-label="Anterior producto"
           className={cn(
             'absolute top-1/2 -translate-y-1/2 z-10 bg-white/95 shadow-xl rounded-full p-3',
@@ -72,7 +68,7 @@ export const ProductCarousel = ({
             'focus:outline-none focus:ring-2 focus:ring-marca-primario active:scale-95 border border-marca-gris/15'
           )}
         >
-          <svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+          <svg aria-hidden="true" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
         </button>
@@ -80,7 +76,7 @@ export const ProductCarousel = ({
         {/* Flecha Siguiente */}
         <button
           type="button"
-          onClick={() => scroll('next')}
+          onClick={next}
           aria-label="Siguiente producto"
           className={cn(
             'absolute top-1/2 -translate-y-1/2 z-10 bg-white/95 shadow-xl rounded-full p-3',
@@ -89,7 +85,7 @@ export const ProductCarousel = ({
             'focus:outline-none focus:ring-2 focus:ring-marca-primario active:scale-95 border border-marca-gris/15'
           )}
         >
-          <svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+          <svg aria-hidden="true" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
         </button>
@@ -97,6 +93,7 @@ export const ProductCarousel = ({
         {/* Lista de Tarjetas */}
         <ul
           ref={carouselRef}
+          {...handlers}
           className="flex overflow-x-auto snap-x snap-mandatory scroll-smooth gap-4 sm:gap-6 pb-6 px-1 hide-scrollbar"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >

@@ -1,100 +1,151 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { ProductGallery, VariantSelector } from '../components';
 import { PRODUCTS_DATA } from '../data/mockData';
+import { useCart } from '../hooks/useCart';
 
 export default function ProductDetailPage({ productSlug: propProductSlug, onAddToCart }) {
   const { productSlug: paramProductSlug } = useParams();
   const rawParam = propProductSlug || paramProductSlug || '';
   const searchKey = rawParam.replace(/^producto-/, '').toLowerCase();
 
-  // Búsqueda flexible por slug, id (ej: ay1688 o gl-facial-ay1688) y URLs
+  // Búsqueda estricta por slug, id, id normalizado (sin prefijo gl-) o detailsUrl exacto (sin fallback || PRODUCTS_DATA[0] ni includes ambiguos)
   const product =
     PRODUCTS_DATA.find((p) => {
       const pSlug = (p.slug || '').toLowerCase();
       const pId = (p.id || '').toLowerCase();
+      const pNormId = pId.replace(/^gl-/, '');
       const detailsUrl = (p.detailsUrl || '').toLowerCase();
 
       return (
         pSlug === searchKey ||
         pId === searchKey ||
+        pNormId === searchKey ||
+        detailsUrl === searchKey ||
         detailsUrl === `/producto/${searchKey}` ||
-        detailsUrl === `/producto-${searchKey}` ||
-        pId.replace(/^gl-/, '') === searchKey ||
-        pId.includes(searchKey) ||
-        searchKey.includes(pSlug) ||
-        searchKey.includes(pId)
+        detailsUrl === `/producto-${searchKey}`
       );
-    }) || PRODUCTS_DATA[0];
+    }) || null;
 
+  // Estados iniciales protegidos contra product === null
   const [selectedVariant, setSelectedVariant] = useState(
-    product.variants?.[0] || product.variant || 'Estándar'
+    product ? product.variants?.[0] || product.variant || 'Estándar' : ''
   );
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
 
-  // Sincronizar estado al cambiar de producto
+  const { addItem } = useCart();
+
+  // Sincronizar estado al cambiar de producto protegido contra product === null
   useEffect(() => {
+    if (!product) return;
     setSelectedVariant(product.variants?.[0] || product.variant || 'Estándar');
     setQuantity(1);
     setAdded(false);
-  }, [product.id, product.slug]);
+  }, [product?.id, product?.slug]);
 
   const handleAdd = () => {
+    if (!product) return;
+    const productToAdd = {
+      ...product,
+      variant: selectedVariant,
+      quantity,
+    };
     if (onAddToCart) {
-      onAddToCart({
-        ...product,
-        variant: selectedVariant,
-        quantity,
-      });
-      setAdded(true);
-      setTimeout(() => setAdded(false), 1500);
+      onAddToCart(productToAdd);
+    } else {
+      addItem(productToAdd, quantity, true);
     }
+    setAdded(true);
+    setTimeout(() => setAdded(false), 1500);
   };
+
+  if (!product) {
+    return (
+      <div className="container mx-auto px-4 py-12 lg:py-20 flex justify-center">
+        <section
+          aria-labelledby="product-not-found-title"
+          className="w-full max-w-2xl bg-white rounded-3xl shadow-xl shadow-marca-negro/5 border border-zinc-100 p-8 sm:p-12 md:p-14 text-center flex flex-col items-center"
+        >
+          <div
+            aria-hidden="true"
+            className="w-20 h-20 mx-auto mb-6 rounded-full bg-marca-primario/10 border border-marca-primario/20 flex items-center justify-center text-marca-primario shadow-sm"
+          >
+            <svg width="32" height="32" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+          </div>
+          <span className="inline-flex items-center gap-2 bg-marca-primario/10 text-marca-primario border border-marca-primario/20 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest mb-4">
+            Producto no disponible
+          </span>
+          <h1
+            id="product-not-found-title"
+            className="text-2xl sm:text-3xl md:text-4xl font-corporativa font-black text-marca-negro tracking-tight mb-2"
+          >
+            Producto no encontrado
+          </h1>
+          <div
+            aria-hidden="true"
+            className="h-1 w-24 bg-gradient-to-r from-marca-primario to-indigo-400 rounded-full mx-auto mt-3 mb-6"
+          />
+          <p className="text-marca-gris text-base sm:text-lg mb-8 leading-relaxed max-w-md">
+            El producto que buscas no existe o ya no se encuentra disponible en nuestro inventario.
+          </p>
+          <Link
+            to="/"
+            className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-8 py-4 bg-marca-primario hover:bg-indigo-600 text-white font-corporativa font-black text-sm uppercase tracking-wider rounded-xl shadow-[0_4px_20px_rgba(46,47,220,0.4)] hover:shadow-[0_6px_25px_rgba(46,47,220,0.6)] hover:-translate-y-0.5 transition-all duration-200 active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-marca-primario"
+          >
+            Volver al catálogo
+          </Link>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto px-4 py-8 lg:py-16">
       {/* Migas de Pan (Breadcrumbs) */}
       <nav
         aria-label="Migas de pan"
-        className="mb-6 lg:mb-8 flex items-center flex-wrap gap-2 text-sm text-zinc-500 font-medium"
+        className="mb-6 lg:mb-8 flex items-center flex-wrap gap-2 text-sm text-marca-gris font-medium"
       >
-        <Link to="/" className="hover:text-marca-primario transition-colors">
+        <Link
+          to="/"
+          className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-1 hover:text-marca-primario transition-colors rounded focus:outline-none focus:ring-2 focus:ring-marca-primario"
+        >
           Inicio
         </Link>
-        <span className="text-zinc-400">/</span>
+        <span className="text-marca-gris/50" aria-hidden="true">/</span>
         <Link
           to={`/categoria/${product.categorySlug}`}
-          className="hover:text-marca-primario transition-colors"
+          className="inline-flex items-center min-h-[48px] min-w-[48px] px-1 hover:text-marca-primario transition-colors rounded focus:outline-none focus:ring-2 focus:ring-marca-primario"
         >
           {product.category}
         </Link>
-        <span className="text-zinc-400">/</span>
-        <span className="text-zinc-900 font-bold truncate max-w-[200px] sm:max-w-md">
+        <span className="text-marca-gris/50" aria-hidden="true">/</span>
+        <span className="text-marca-negro font-bold truncate max-w-[200px] sm:max-w-md" aria-current="page">
           {product.name}
         </span>
       </nav>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 items-start">
-        {/* Imagen Principal */}
-        <div className="aspect-square bg-zinc-100 rounded-3xl overflow-hidden border border-zinc-200 shadow-sm relative group">
-          <img
-            src={product.image}
-            alt={product.name}
-            className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
-          />
-          <div className="absolute top-4 left-4 bg-marca-primario text-white text-xs font-black px-3 py-1.5 rounded-full uppercase tracking-wide shadow-md">
-            Envío Gratis
-          </div>
-        </div>
+        {/* Galería Principal (width=600, height=600, loading=eager) */}
+        <ProductGallery
+          image={product.image}
+          images={product.images}
+          name={product.name}
+          badge="Envío Gratis"
+        />
 
         {/* Información y Compra */}
         <div className="flex flex-col gap-6">
-          <div className="border-b border-zinc-200 pb-6 flex flex-col gap-3">
+          <div className="border-b border-marca-gris/20 pb-6 flex flex-col gap-3">
             <span className="text-xs font-bold text-marca-primario uppercase tracking-wider bg-marca-primario/10 px-3 py-1 rounded-md w-fit">
               {product.category}
             </span>
 
-            <h1 className="text-3xl sm:text-4xl font-black text-marca-negro tracking-tight leading-tight">
+            <h1 className="text-3xl sm:text-4xl font-corporativa font-black text-marca-negro tracking-tight leading-tight">
               {product.name}
             </h1>
 
@@ -106,6 +157,7 @@ export default function ProductDetailPage({ productSlug: propProductSlug, onAddT
               >
                 {[...Array(5)].map((_, i) => (
                   <svg
+                    aria-hidden="true"
                     key={i}
                     width="20"
                     height="20"
@@ -117,7 +169,7 @@ export default function ProductDetailPage({ productSlug: propProductSlug, onAddT
                   </svg>
                 ))}
               </div>
-              <span className="text-sm font-semibold text-zinc-600 underline decoration-zinc-300 underline-offset-4">
+              <span className="text-sm font-semibold text-marca-gris underline decoration-marca-gris/30 underline-offset-4">
                 4.9 (128 reseñas)
               </span>
             </div>
@@ -128,7 +180,7 @@ export default function ProductDetailPage({ productSlug: propProductSlug, onAddT
                 ${product.price?.toLocaleString('es-CO')} COP
               </span>
               {product.originalPrice && (
-                <span className="text-lg text-zinc-400 line-through">
+                <span className="text-lg text-marca-gris/60 line-through">
                   ${product.originalPrice?.toLocaleString('es-CO')}
                 </span>
               )}
@@ -139,49 +191,32 @@ export default function ProductDetailPage({ productSlug: propProductSlug, onAddT
             {product.description || 'Producto original con garantía oficial de GL Hazlo Tuyo.'}
           </p>
 
-          {/* Selector de Variantes */}
-          {product.variants && product.variants.length > 0 && (
-            <div className="flex flex-col gap-3">
-              <span className="text-sm font-bold uppercase tracking-wide text-marca-negro">
-                Variante / Color:
-              </span>
-              <div className="flex flex-wrap gap-3">
-                {product.variants.map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setSelectedVariant(v)}
-                    className={`px-4 py-2.5 rounded-xl text-sm font-bold border-2 transition-all ${
-                      selectedVariant === v
-                        ? 'border-marca-primario text-marca-primario bg-marca-primario/10'
-                        : 'border-zinc-200 text-zinc-600 hover:border-zinc-300'
-                    }`}
-                  >
-                    {v}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* Selector Atómico de Variantes */}
+          <VariantSelector
+            variants={product.variants}
+            selectedVariant={selectedVariant}
+            onSelect={setSelectedVariant}
+            label="Variante / Color:"
+          />
 
           {/* Selector de Cantidad y Botón de compra */}
           <div className="flex flex-col sm:flex-row gap-4 pt-2">
-            <div className="flex items-center border-2 border-zinc-200 rounded-xl bg-white overflow-hidden sm:w-1/3 shadow-sm h-14">
+            <div className="flex items-center border-2 border-marca-gris/20 rounded-xl bg-white overflow-hidden sm:w-1/3 shadow-sm h-14">
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="px-4 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 focus:outline-none focus:bg-zinc-200 transition-colors h-full min-h-[48px] min-w-[48px] flex-1 text-2xl font-medium leading-none flex items-center justify-center"
+                className="px-4 text-marca-gris hover:bg-marca-crema hover:text-marca-negro focus:outline-none focus:ring-2 focus:ring-inset focus:ring-marca-primario transition-colors h-full min-h-[48px] min-w-[48px] flex-1 text-2xl font-medium leading-none flex items-center justify-center"
                 aria-label="Disminuir cantidad"
               >
                 -
               </button>
-              <span className="w-16 text-center font-bold text-zinc-900 text-lg">
+              <span className="w-16 text-center font-bold text-marca-negro text-lg" aria-live="polite">
                 {quantity}
               </span>
               <button
                 type="button"
                 onClick={() => setQuantity((q) => q + 1)}
-                className="px-4 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 focus:outline-none focus:bg-zinc-200 transition-colors h-full min-h-[48px] min-w-[48px] flex-1 text-2xl font-medium leading-none flex items-center justify-center"
+                className="px-4 text-marca-gris hover:bg-marca-crema hover:text-marca-negro focus:outline-none focus:ring-2 focus:ring-inset focus:ring-marca-primario transition-colors h-full min-h-[48px] min-w-[48px] flex-1 text-2xl font-medium leading-none flex items-center justify-center"
                 aria-label="Aumentar cantidad"
               >
                 +
@@ -191,18 +226,18 @@ export default function ProductDetailPage({ productSlug: propProductSlug, onAddT
             <button
               type="button"
               onClick={handleAdd}
-              className="flex-1 bg-marca-primario hover:opacity-90 text-white font-black py-3 px-8 rounded-xl shadow-lg transition-all active:scale-[0.98] uppercase tracking-wide min-h-[48px] text-base sm:text-lg h-14 flex items-center justify-center gap-2"
+              className="flex-1 bg-marca-primario hover:bg-indigo-600 text-white font-corporativa font-black py-3 px-8 rounded-xl shadow-[0_4px_20px_rgba(46,47,220,0.4)] hover:shadow-[0_6px_25px_rgba(46,47,220,0.6)] transition-all active:scale-[0.98] uppercase tracking-wide min-h-[48px] min-w-[48px] text-base sm:text-lg h-14 flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-marca-primario"
             >
               {added ? (
                 <>
-                  <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                  <svg aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                   </svg>
                   ¡Añadido!
                 </>
               ) : (
                 <>
-                  <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <svg aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                     <circle cx="9" cy="21" r="1" />
                     <circle cx="20" cy="21" r="1" />
                     <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
@@ -214,7 +249,7 @@ export default function ProductDetailPage({ productSlug: propProductSlug, onAddT
           </div>
 
           {/* Sellos de garantía y confianza */}
-          <div className="flex flex-col sm:flex-row flex-wrap gap-y-4 gap-x-6 pt-4 border-t border-zinc-100 text-sm font-semibold text-zinc-600 justify-between">
+          <div className="flex flex-col sm:flex-row flex-wrap gap-y-4 gap-x-6 pt-4 border-t border-marca-gris/15 text-sm font-semibold text-marca-gris justify-between">
             <div className="flex items-center gap-2.5">
               <svg
                 aria-hidden="true"

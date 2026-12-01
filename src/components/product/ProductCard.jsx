@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { formatCurrency } from '../utils/formatCurrency';
-import { cn } from '../utils/cn';
+import { formatCurrency } from '../../utils/formatCurrency';
+import { cn } from '../../utils/cn';
 
 /**
  * ProductCard Component
@@ -35,7 +35,7 @@ export const ProductCard = ({
     price,
     originalPrice,
     image,
-    detailsUrl = '#',
+    detailsUrl = '/',
   } = product;
 
   return (
@@ -47,8 +47,12 @@ export const ProductCard = ({
         className
       )}
     >
-      {/* Contenedor de Imagen con ratio fijo para prevenir CLS */}
-      <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-marca-crema">
+      {/* Contenedor de Imagen enlazado con ratio fijo para prevenir CLS */}
+      <Link
+        to={detailsUrl}
+        aria-label={`Ver detalles de ${name}`}
+        className="block relative w-full aspect-square rounded-2xl overflow-hidden bg-marca-crema focus:outline-none focus:ring-2 focus:ring-marca-primario"
+      >
         <img
           src={image}
           alt={name}
@@ -62,13 +66,18 @@ export const ProductCard = ({
             {category}
           </span>
         )}
-      </div>
+      </Link>
 
       {/* Información del Producto */}
       <div className="flex flex-col gap-2 flex-1">
-        <h3 className="text-base sm:text-lg font-corporativa font-bold text-marca-negro leading-snug line-clamp-2 group-hover:text-marca-primario transition-colors">
-          {name}
-        </h3>
+        <Link
+          to={detailsUrl}
+          className="focus:outline-none focus:ring-2 focus:ring-marca-primario rounded-md"
+        >
+          <h3 className="text-base sm:text-lg font-corporativa font-bold text-marca-negro leading-snug line-clamp-2 group-hover:text-marca-primario transition-colors">
+            {name}
+          </h3>
+        </Link>
         {description && (
           <p className="text-xs sm:text-sm text-marca-gris leading-relaxed line-clamp-2">
             {description}

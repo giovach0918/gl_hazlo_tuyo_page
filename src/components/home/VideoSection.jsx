@@ -1,5 +1,5 @@
 import React from 'react';
-import { cn } from '../utils/cn';
+import { cn } from '../../utils/cn';
 
 /**
  * VideoSection Component
@@ -41,6 +41,7 @@ export const VideoSection = ({
           className="absolute top-0 left-0 w-full h-full"
           src={videoUrl}
           title="Demostración de productos GL Hazlo Tuyo"
+          loading="lazy"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           referrerPolicy="strict-origin-when-cross-origin"
           allowFullScreen

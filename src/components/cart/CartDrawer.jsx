@@ -1,27 +1,46 @@
 import React, { useEffect } from 'react';
-import { formatCurrency } from '../utils/formatCurrency';
-import { cn } from '../utils/cn';
+import { useCart } from '../../hooks/useCart';
+import { formatCurrency } from '../../utils/formatCurrency';
+import { cn } from '../../utils/cn';
+import { CartItem } from './CartItem';
 
 /**
  * CartDrawer Component
  * Panel lateral deslizable para gestión del carrito de compras con animaciones fluidas y accesibilidad táctil.
+ * Conectado directamente a useCart() con soporte de props opcionales para máxima flexibilidad.
  *
- * @param {Object} props
- * @param {boolean} props.isOpen Estado de visibilidad del drawer.
- * @param {() => void} props.onClose Callback para cerrar el drawer.
- * @param {Array<{ id: string, name: string, variant: string, price: number, quantity: number, image: string }>} props.items Lista de artículos en el carrito.
+ * @param {Object} [props]
+ * @param {boolean} [props.isOpen] Estado de visibilidad del drawer.
+ * @param {() => void} [props.onClose] Callback para cerrar el drawer.
+ * @param {Array<{ id: string, name: string, variant: string, price: number, quantity: number, image: string }>} [props.items] Lista de artículos en el carrito.
  * @param {(id: string, newQty: number) => void} [props.onUpdateQuantity] Callback al incrementar/reducir cantidad.
  * @param {(id: string) => void} [props.onRemoveItem] Callback al eliminar un producto.
  * @param {() => void} [props.onCheckout] Callback al pulsar "Pagar Seguro".
  */
 export const CartDrawer = ({
-  isOpen = false,
-  onClose = () => {},
-  items = [],
-  onUpdateQuantity = () => {},
-  onRemoveItem = () => {},
-  onCheckout = () => {},
+  isOpen: propIsOpen,
+  onClose: propOnClose,
+  items: propItems,
+  onUpdateQuantity: propOnUpdateQuantity,
+  onRemoveItem: propOnRemoveItem,
+  onCheckout: propOnCheckout,
 }) => {
+  let cart = null;
+  try {
+    cart = useCart();
+  } catch {
+    // Si se utiliza aislado sin Provider
+  }
+
+  const isOpen = propIsOpen !== undefined ? propIsOpen : (cart?.isOpen ?? false);
+  const onClose = propOnClose || cart?.closeCart || (() => {});
+  const items = propItems !== undefined ? propItems : (cart?.items ?? []);
+  const onUpdateQuantity =
+    propOnUpdateQuantity || ((id, qty) => cart?.updateQuantity(id, qty));
+  const onRemoveItem = propOnRemoveItem || ((id) => cart?.removeItem(id));
+  const onCheckout =
+    propOnCheckout || (() => alert('¡Redirigiendo a pasarela de pagos seguros!'));
+
   // Prevenir scroll en el body y escuchar tecla Escape
   useEffect(() => {
     if (isOpen) {
@@ -116,6 +135,7 @@ export const CartDrawer = ({
             <div className="flex flex-col items-center justify-center h-full text-center py-12 gap-5">
               <div className="w-20 h-20 rounded-full bg-marca-primario/10 flex items-center justify-center text-marca-primario">
                 <svg
+                  aria-hidden="true"
                   width="36"
                   height="36"
                   viewBox="0 0 24 24"
@@ -140,7 +160,7 @@ export const CartDrawer = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="mt-2 inline-flex items-center justify-center min-h-[48px] px-6 py-3 bg-marca-primario text-white font-bold text-sm rounded-xl hover:bg-indigo-600 transition-colors shadow-md active:scale-95"
+                className="mt-2 inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-6 py-3 bg-marca-primario text-white font-bold text-sm rounded-xl hover:bg-indigo-600 transition-colors shadow-md active:scale-95 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-marca-primario"
               >
                 Explorar Catálogo
               </button>
@@ -148,76 +168,12 @@ export const CartDrawer = ({
           ) : (
             <ul aria-live="polite" className="flex flex-col gap-5 pt-1">
               {items.map((item) => (
-                <li
+                <CartItem
                   key={item.id}
-                  className="flex gap-4 pb-5 items-center last:pb-0"
-                >
-                  {/* Imagen de Producto */}
-                  <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-marca-crema border border-marca-gris/15 flex-shrink-0">
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      width={96}
-                      height={96}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-
-                  {/* Detalles y Acciones */}
-                  <div className="flex-1 min-w-0 flex flex-col justify-between">
-                    <div>
-                      <h3 className="font-bold text-sm text-marca-negro line-clamp-2 leading-snug">
-                        {item.name}
-                      </h3>
-                      {item.variant && (
-                        <p className="text-xs text-marca-gris mt-0.5">
-                          Variante: <span className="font-medium text-marca-negro/80">{item.variant}</span>
-                        </p>
-                      )}
-                      <p className="text-base font-black text-marca-primario mt-1.5">
-                        {formatCurrency(item.price)}
-                      </p>
-                    </div>
-
-                    {/* Controles de Cantidad y Eliminación */}
-                    <div className="flex items-center justify-between gap-2 mt-3 pt-2 border-t border-marca-gris/5">
-                      <div className="flex items-center border border-marca-gris/25 rounded-xl bg-marca-crema/40 overflow-hidden">
-                        <button
-                          type="button"
-                          onClick={() => onUpdateQuantity(item.id, item.quantity - 1)}
-                          disabled={item.quantity <= 1}
-                          aria-label={`Reducir cantidad de ${item.name}`}
-                          className={cn(
-                            'p-2 min-h-[38px] min-w-[38px] flex items-center justify-center text-marca-negro font-bold transition-colors',
-                            'hover:bg-marca-primario/10 active:bg-marca-primario/20 disabled:opacity-25 disabled:cursor-not-allowed'
-                          )}
-                        >
-                          -
-                        </button>
-                        <span className="px-3 min-w-[28px] text-center text-xs font-bold text-marca-negro">
-                          {item.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onUpdateQuantity(item.id, item.quantity + 1)}
-                          aria-label={`Aumentar cantidad de ${item.name}`}
-                          className="p-2 min-h-[38px] min-w-[38px] flex items-center justify-center text-marca-negro font-bold transition-colors hover:bg-marca-primario/10 active:bg-marca-primario/20"
-                        >
-                          +
-                        </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => onRemoveItem(item.id)}
-                        aria-label={`Eliminar ${item.name} del carrito`}
-                        className="text-xs font-bold text-red-500 hover:text-red-700 min-h-[40px] px-2 flex items-center transition-colors underline decoration-red-300 underline-offset-4"
-                      >
-                        Eliminar
-                      </button>
-                    </div>
-                  </div>
-                </li>
+                  item={item}
+                  onUpdateQuantity={onUpdateQuantity}
+                  onRemoveItem={onRemoveItem}
+                />
               ))}
             </ul>
           )}
@@ -242,7 +198,7 @@ export const CartDrawer = ({
             className={cn(
               'w-full bg-marca-primario hover:bg-indigo-600 text-white font-black py-4 px-4 rounded-xl shadow-lg',
               'hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-marca-primario',
-              'transition-all duration-200 transform active:scale-[0.98] min-h-[48px] flex items-center justify-center uppercase tracking-wide text-sm sm:text-base',
+              'transition-all duration-200 transform active:scale-[0.98] min-h-[48px] min-w-[48px] flex items-center justify-center uppercase tracking-wide text-sm sm:text-base',
               'disabled:opacity-40 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none'
             )}
           >

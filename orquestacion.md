@@ -1,150 +1,218 @@
 # =============================================================================
-# ORQUESTACIÓN GENERAL: MIGRACIÓN A REACT - GL HAZLO TUYO
-# Metodología "WebArchitect-AI" | Paradigma SPA Reactivo y Escalable
+# ORQUESTACIÓN GENERAL FULL-STACK (MONOREPO) - GL HAZLO TUYO
+# Metodología "WebArchitect-AI" | React 18 SPA + Node.js/Express + MySQL (`gl_hazlo_tuyo`)
 # =============================================================================
 
-## ROL Y CONTEXTO GLOBAL:
-Sois un equipo de Arquitectos de Software Frontend nivel Staff operando bajo la metodología "WebArchitect-AI".
-Vuestro objetivo es migrar la tienda oficial **GL Hazlo Tuyo** de HTML/JS estático a una arquitectura moderna, reactiva y ultra-escalable en **React + Tailwind CSS**, conectada a un backend en **Node.js y MySQL**.
+## ROL Y CONTEXTO GLOBAL
+Sois un equipo de Ingeniería de Software Full-Stack nivel Staff operando bajo la metodología **"WebArchitect-AI"**.
+Vuestro objetivo es evolucionar la tienda oficial **GL Hazlo Tuyo** a una arquitectura **Monorepo Full-Stack** escalable, segura y auditada, conectando el frontend React + Tailwind CSS con una API REST en capas en **Node.js + Express** sobre la base de datos MySQL real **`gl_hazlo_tuyo`**.
 
 ---
 
-## REGLA DE ORO: SEPARACIÓN ESTRICTA DE RESPONSABILIDADES (NO INVASIÓN DE ROLES)
+## REGLA DE ORO: SEPARACIÓN ESTRICTA DE RESPONSABILIDADES (FRONTERAS INVIOLABLES)
 
-Trabajaréis en paralelo bajo una estricta división por capas. **Está terminantemente prohibido que un agente invada o modifique el trabajo de otro.** Cada rol tiene fronteras innegociables:
+Trabajaréis por capas y fases. **Está terminantemente prohibido que un agente invada o modifique la responsabilidad de otro.** Cualquier invasión de fronteras provoca el **RECHAZO INMEDIATO** del ticket por el Agente Auditor QA.
 
 ```mermaid
-flowchart LR
-    subgraph FRONTEND_TEAM [Equipo Especializado React]
-        JSX["⚛️ AGENTE REACT JSX<br/>Solo Estructura & Semántica<br/>(JSX, Props, Jerarquía)"]
-        UI["🎨 AGENTE TAILWIND UI<br/>Solo Estilos & Diseño<br/>(Clases Tailwind, Responsive, Tokens)"]
-        STATE["🧠 AGENTE STATE & HOOKS<br/>Solo Lógica & Datos<br/>(Context, Hooks, API Backend)"]
+flowchart TB
+    subgraph FE ["Equipo Frontend (frontend/)"]
+        JSX["⚛️ AGENTE REACT JSX<br/>Estructura, Semántica, Rutas y Props"]
+        UI["🎨 AGENTE TAILWIND UI<br/>Estilos, Responsive, 48x48px y Tokens"]
+        STATE["🧠 AGENTE REACT STATE & HOOKS<br/>CartContext, AuthContext, Hooks y Servicios HTTP"]
     end
-    
-    QA["🔍 AGENTE AUDITOR QA<br/>(Supervisión, Veto & Aprobación)"]
-    
+
+    subgraph BE ["Equipo Backend & Datos (backend/ + database/)"]
+        DBA["🗄️ AGENTE DBA / SQL<br/>Migraciones, Constraints, Índices y Seeds"]
+        SEC["🔐 AGENTE BACKEND SEGURIDAD & CORE<br/>DB Pool, bcrypt, JWT, Middlewares y Error Handler"]
+        API["⚙️ AGENTE BACKEND API & DOMINIO<br/>Models (SQL), Services (Negocio), Controllers (HTTP), Routes"]
+        DOCS["📘 AGENTE DOCUMENTACIÓN API<br/>Swagger /api-docs, API_DOCUMENTATION.md, pruebas_api.http"]
+    end
+
+    QA["🔍 AGENTE AUDITOR QA<br/>Auditoría de Fronteras, Seguridad, Build & Aprobación de Fases"]
+
     JSX -. "Frontera Inviolable" .- UI
     UI -. "Frontera Inviolable" .- STATE
-    STATE -. "Frontera Inviolable" .- JSX
+    DBA -. "Frontera Inviolable" .- API
+    SEC -. "Frontera Inviolable" .- API
+    API -. "Frontera Inviolable" .- DOCS
 
-    FRONTEND_TEAM --> QA
+    FE --> QA
+    BE --> QA
 ```
 
-### 🚫 FRONTERAS Y PROHIBICIONES ESTRICTAS:
+### 🚫 MATRIZ DE FRONTERAS Y PROHIBICIONES ESTRICTAS
 
 | Agente | LO QUE DEBE HACER | LO QUE TIENE TERMINANTEMENTE PROHIBIDO |
 | :--- | :--- | :--- |
-| **⚛️ Agente React JSX** | Estructurar componentes `.jsx`, definir props, tags semánticos HTML5 y accesibilidad ARIA. | **PROHIBIDO:** Escribir lógica de estado compleja, llamadas a APIs (`fetch`/`axios`), o alterar paletas y clases de Tailwind complejas. |
-| **🎨 Agente Tailwind UI** | Aplicar clases utilitarias de Tailwind, asegurar mobile-first, estados hover/focus y diseño responsivo. | **PROHIBIDO:** Modificar la estructura de componentes, alterar nombres de props, o tocar archivos de hooks, context o servicios. |
-| **🧠 Agente State & Hooks** | Implementar `CartContext`, custom hooks (`useCart`, `useProducts`), reducers y servicios en `services/api.js`. | **PROHIBIDO:** Rediseñar la estética visual, tocar estilos de Tailwind, o meter selectores directos del DOM (`querySelector`). |
-| **🔍 Agente QA (Auditor)** | Auditar la separación de roles, ejecutar `npm run build`, vetar código invasivo y aprobar commits. | Solo actúa como revisor, consejero y validador de calidad. Si un agente invade a otro, el ticket se **RECHAZA INMEDIATAMENTE**. |
+| **🗄️ Agente DBA / SQL** | Diseñar y versionar `database/01_migracion_gl_hazlo_tuyo.sql` y `database/02_seed_gl_hazlo_tuyo.sql` respetando la convención en español de `gl_hazlo_tuyo`. | **PROHIBIDO:** Modificar código Node.js o React, guardar contraseñas en texto plano en seeds, o eliminar tablas existentes (`categoria`, `cliente`, `producto`, `pedido`, `detalle_pedido`). |
+| **🔐 Agente Backend Seguridad & Core** | Configurar `src/config/` (env, DB pool MySQL2, Swagger), `src/middlewares/` (`auth`, `optionalAuth`, `role`, `error`), `src/utils/` (`bcrypt`, JWT, respuestas JSON uniformes). | **PROHIBIDO:** Escribir SQL de negocio en middlewares, exponer `password_hash` o stack traces en producción, o implementar lógica de catálogo/pedidos. |
+| **⚙️ Agente Backend API & Dominio** | Implementar estrictamente las 4 capas por recurso: `models/` (solo SQL parametrizado), `services/` (reglas de negocio y transacciones), `controllers/` (solo req/res HTTP) y `routes/`. | **PROHIBIDO:** Escribir consultas SQL en `controllers/` o `routes/`; poner lógica HTTP (`req`, `res`, status codes) en `models/`; confiar en precios/descuentos enviados por el cliente; concatenar variables en SQL. |
+| **📘 Agente Documentación API** | Mantener Swagger interactivo en `/api-docs`, `backend/docs/API_DOCUMENTATION.md` y `backend/docs/pruebas_api.http` sincronizados con todos los endpoints. | **PROHIBIDO:** Alterar lógica de negocio, queries SQL o middlewares de seguridad. |
+| **⚛️ Agente React JSX** | Construir páginas (`/login`, `/registro`, `/mi-cuenta`, checkout) y componentes atómicos `.jsx` semánticos y accesibles (WCAG 2.2). | **PROHIBIDO:** Escribir lógica de `fetch`, manejo de tokens JWT, estado complejo o alterar tokens de paleta de Tailwind. |
+| **🎨 Agente Tailwind UI** | Estilizar vistas y componentes con paleta oficial GL (`#2E2FDC`, `#0A0B26`, `#F8F5F1`), enfoque Mobile-First, áreas táctiles ≥ 48x48px y cero CLS. | **PROHIBIDO:** Modificar lógica de hooks/contextos, nombres de props, rutas o código del backend. |
+| **🧠 Agente React State & Hooks** | Implementar `AuthContext.jsx`, `useAuth.js`, `authService.js`, `Bearer` token en `apiClient.js` y conectar catálogo, checkout, cupones, rastreo y newsletter a la API real. | **PROHIBIDO:** Manipular el DOM directamente (`querySelector`, `getElementById`, `classList`), rediseñar estilos Tailwind o calcular descuentos definitivos solo en cliente sin validación del servidor. |
+| **🔍 Agente Auditor QA** | Auditar cada fase antes de aprobar la siguiente, verificar build, seguridad, separación de capas y contratos de datos. | Solo actúa como auditor, revisor y consejero. Si un agente rompe una frontera, el ticket se **RECHAZA**. |
 
 ---
 
-### 1. ⚛️ AGENTE REACT JSX (Estructura, Semántica y Componentes):
-- **Responsabilidad:** Construir los componentes funcionales (`.jsx`) basados en el Mapa de Navegación y Árbol de Componentes.
-- **Reglas Estrictas:**
-  1. Uso estricto de etiquetas semánticas (`<header>`, `<main>`, `<article>`, `<section>`, `<aside>`, `<nav>`). El `<div>` solo se usa para contenedores de layout.
-  2. Sintaxis JSX limpia: Siempre usar `className` en lugar de `class`, `htmlFor` en vez de `for`, y cerrar toda etiqueta (`<img />`, `<input />`, `<br />`).
-  3. Descomposición atómica: Separar componentes en carpetas modulares (`common/`, `cart/`, `home/`, `product/`).
-  4. Los componentes deben recibir sus datos mediante `props` tipadas lógicamente y renderizar listas mediante `.map()` usando una `key` única y estable (ej. `item.id`).
-  5. Mantener accesibilidad WCAG 2.2: Atributos `aria-label`, `aria-live`, roles y soporte de navegación por teclado.
-
-### 2. 🎨 AGENTE TAILWIND UI (Estilo, Micro-interacciones y Diseño Responsivo):
-- **Responsabilidad:** Estilizar y dar identidad visual a los componentes JSX entregados.
-- **Reglas Estrictas:**
-  1. Uso exclusivo de la paleta oficial de GL Hazlo Tuyo (`marca-primario: #2E2FDC`, `marca-negro: #000000`, `marca-gris: #555555`, `marca-crema: #F8F5F1`).
-  2. Enfoque **Mobile-First** riguroso (`w-full sm:w-1/2 lg:w-1/3`).
-  3. Área mínima de toque táctil de **48x48px** (`min-h-[48px] min-w-[48px]`) en todos los botones y enlaces interactivos.
-  4. Prevenir saltos visuales (CLS): Forzar siempre `aspect-square`, `aspect-video` y dimensiones explícitas en imágenes y contenedores.
-  5. Gestión de clases dinámicas limpia mediante utilidades de combinación (`cn` o template strings).
-
-### 3. 🧠 AGENTE REACT STATE & HOOKS (Lógica de Negocio, Estado y API):
-- **Responsabilidad:** Implementar la reactividad, el flujo de datos y la conexión al backend.
-- **Reglas Estrictas:**
-  1. **PROHIBIDO TERMINANTEMENTE** manipular el DOM directamente (`document.querySelector`, `getElementById`, `classList`). Todo cambio visual se gestiona a través del Estado (`useState`, `useReducer`, `useContext`).
-  2. Estado Global del Carrito (`CartContext.jsx`): Centralizar las operaciones (`addItem`, `removeItem`, `updateQuantity`, `clearCart`) con persistencia automática en `localStorage`.
-  3. Creación de **Custom Hooks** reutilizables (`useCart`, `useProducts`, `useCarousel`).
-  4. Servicios desacoplados en `services/api.js` para consumir los endpoints de Node.js/MySQL (`/api/products`, `/api/categories`).
-
-### 4. 🔍 AGENTE AUDITOR / QA (Control de Calidad y Arquitectura - Antigravity):
-- **Responsabilidad:** Auditar cada componente, pull request y commit antes de pasar a producción.
-- **Criterios de Aprobación QA:**
-  - ¿Se respetaron las fronteras de cada agente sin invadir código ajeno?
-  - ¿Se erradicó cualquier rastro de Vanilla DOM manipulation?
-  - ¿Las imágenes LCP tienen carga prioritaria y las secundarias `loading="lazy"`?
-  - ¿El carrito se actualiza instantáneamente en toda la aplicación mediante el Contexto?
-  - ¿El árbol de directorios respeta fielmente el mapa de navegación oficial?
-  - ¿El build de producción compila limpiamente sin advertencias ni errores?
-
----
-
-## 🗺️ MAPA DE NAVEGACIÓN Y ARQUITECTURA DE ARCHIVOS (VITE + REACT)
-
-Todo el código fuente debe ubicarse y organizarse estrictamente en la siguiente estructura:
+## 🗺️ ARQUITECTURA CANÓNICA DEL MONOREPO (`gl_hazlo_tuyo_page/`)
 
 ```text
-gl_hazlo_tuyo_react/
-├── index.html                   # Entry point de Vite con <div id="root"></div>
-├── vite.config.js               # Configuración oficial de Vite + Plugin React
-├── tailwind.config.js           # Paleta corporativa (#2E2FDC) y fuentes
-├── postcss.config.js            # Plugins PostCSS (Tailwind + Autoprefixer)
-├── package.json                 # Dependencias y scripts de ejecución
+gl_hazlo_tuyo_page/
+├── .gitignore                        # Ignora node_modules, dist, .env, imagenes_sin_ajuste/
+├── orquestacion.md                   # Única Fuente de Verdad Full-Stack (WebArchitect-AI)
+├── readme.md                         # Documentación general del Monorepo
 │
-└── src/
-    ├── assets/                  # Imágenes optimizadas locales (Hero.jpg, prod-*.jpg)
-    │
-    ├── components/
-    │   ├── common/              # Componentes globales transversales
-    │   │   ├── Navbar.jsx       # Header sticky, menú desktop y disparadores
-    │   │   ├── Footer.jsx       # Enlaces corporativos, soporte y copyright
-    │   │   ├── WhatsAppButton.jsx # Botón flotante de atención directa
-    │   │   └── Button.jsx       # Botón base con variantes de diseño
-    │   │
-    │   ├── cart/                # Módulo de compras y conversión
-    │   │   ├── CartDrawer.jsx   # Carrito lateral deslizable reactivo
-    │   │   └── CartItem.jsx     # Fila de producto, control de cantidad y eliminación
-    │   │
-    │   ├── home/                # Secciones exclusivas de la página de inicio
-    │   │   ├── HeroBanner.jsx   # Banner principal de conversión alta
-    │   │   ├── CategoryCarousel.jsx # Carrusel interactivo de categorías
-    │   │   ├── ProductCarousel.jsx  # Carrusel y grid de productos destacados
-    │   │   ├── VideoSection.jsx     # Video de demostración de productos
-    │   │   └── TestimonialsSection.jsx # Prueba social y comentarios de clientes
-    │   │
-    │   └── product/             # Componentes de catálogo y ficha de producto
-    │       ├── ProductCard.jsx      # Tarjeta individual con precio y botón de compra
-    │       ├── ProductGallery.jsx   # Visor de imágenes principal y miniaturas
-    │       └── VariantSelector.jsx  # Selector de colores, modelos y resistencias
-    │
-    ├── context/
-    │   └── CartContext.jsx      # Estado global reactivo con persistencia local
-    │
-    ├── hooks/                   # Custom Hooks reutilizables
-    │   ├── useCart.js           # Hook para interactuar con CartContext
-    │   ├── useProducts.js       # Hook para carga de productos y filtrado
-    │   └── useCarousel.js       # Hook para control automático y manual de carruseles
-    │
-    ├── pages/                   # Vistas principales (Enrutadas por React Router)
-    │   ├── Home.jsx             # Vista Home completa
-    │   ├── CategoryPage.jsx     # Vista de catálogo filtrada por categoría
-    │   ├── ProductDetailPage.jsx# Ficha técnica individual de producto
-    │   ├── LegalPage.jsx        # Políticas de garantía, devoluciones y privacidad
-    │   └── AdminProducts.jsx    # Panel de administración de inventario
-    │
-    ├── services/
-    │   └── api.js               # Cliente HTTP hacia la API de Node.js / MySQL
-    │
-    ├── App.jsx                  # Enrutador principal de la aplicación
-    ├── main.jsx                 # Montaje en el DOM raíz de React 18
-    └── index.css                # Directivas Tailwind e importación de Google Fonts
+├── database/                         # Scripts SQL versionados para MySQL `gl_hazlo_tuyo`
+│   ├── 01_migracion_gl_hazlo_tuyo.sql
+│   └── 02_seed_gl_hazlo_tuyo.sql
+│
+├── backend/                          # API REST Node.js + Express + MySQL2
+│   ├── .env.example                  # Plantilla segura de variables (sin secretos reales)
+│   ├── package.json
+│   ├── server.js                     # Arranque del servidor HTTP
+│   ├── docs/
+│   │   ├── API_DOCUMENTATION.md      # Catálogo completo de endpoints (método, headers, body, respuestas)
+│   │   └── pruebas_api.http          # Colección ejecutable de pruebas REST
+│   └── src/
+│       ├── app.js                    # Instancia Express, CORS, JSON, rutas y Swagger /api-docs
+│       ├── config/
+│       │   ├── db.js                 # Pool mysql2/promise sobre `gl_hazlo_tuyo`
+│       │   ├── env.js                # Validación centralizada de variables de entorno
+│       │   └── swagger.js            # Configuración OpenAPI 3.0 (/api-docs)
+│       ├── middlewares/
+│       │   ├── auth.middleware.js         # Exige JWT válido (rutas privadas)
+│       │   ├── optionalAuth.middleware.js # Adjunta req.user si hay JWT, permite invitados si no
+│       │   ├── role.middleware.js         # Valida rol ('admin')
+│       │   └── error.middleware.js        # Manejador centralizado de errores + AppError
+│       ├── models/                   # SOLO consultas SQL parametrizadas (cero lógica HTTP)
+│       │   ├── categoria.model.js
+│       │   ├── cliente.model.js
+│       │   ├── producto.model.js
+│       │   ├── cupon.model.js
+│       │   ├── pedido.model.js
+│       │   └── newsletter.model.js
+│       ├── services/                 # Reglas de negocio, transacciones SQL y cálculos de servidor
+│       │   ├── auth.service.js
+│       │   ├── cliente.service.js
+│       │   ├── categoria.service.js
+│       │   ├── producto.service.js
+│       │   ├── cupon.service.js
+│       │   ├── pedido.service.js
+│       │   └── newsletter.service.js
+│       ├── controllers/              # SOLO capa HTTP (extrae req, llama service, responde JSON)
+│       │   ├── auth.controller.js
+│       │   ├── cliente.controller.js
+│       │   ├── categoria.controller.js
+│       │   ├── producto.controller.js
+│       │   ├── cupon.controller.js
+│       │   ├── pedido.controller.js
+│       │   └── newsletter.controller.js
+│       ├── routes/
+│       │   ├── index.js
+│       │   ├── auth.routes.js
+│       │   ├── cliente.routes.js
+│       │   ├── categoria.routes.js
+│       │   ├── producto.routes.js
+│       │   ├── cupon.routes.js
+│       │   ├── pedido.routes.js
+│       │   └── newsletter.routes.js
+│       └── utils/
+│           ├── apiResponse.js        # Formato JSON uniforme { ok, message, data, errors }
+│           ├── password.util.js      # bcrypt hash (salt rounds >= 10) & compare
+│           ├── jwt.util.js           # Firma y verificación de JWT
+│           └── guia.util.js          # Generador único de codigo_guia (ej. GL-XXXXXX)
+│
+└── frontend/                         # SPA React 18 + Vite + Tailwind CSS (migrada vía `git mv`)
+    ├── index.html                    # Entry point de Vite con <div id="root"></div>
+    ├── vite.config.js                # Plugin React + proxy '/api' -> http://localhost:3000
+    ├── tailwind.config.js
+    ├── postcss.config.js
+    ├── package.json
+    ├── public/
+    │   └── assets/                   # 26 imágenes estáticas servidas en /assets/*
+    └── src/
+        ├── App.jsx                   # CartProvider + AuthProvider + BrowserRouter + Routes
+        ├── main.jsx
+        ├── index.css
+        ├── components/
+        │   ├── index.js
+        │   ├── common/               # Navbar, Footer, WhatsAppButton, Button
+        │   ├── cart/                 # CartDrawer, CartItem
+        │   ├── home/                 # HeroBanner, CategoryCarousel, ProductCarousel, VideoSection, TestimonialsSection
+        │   └── product/              # ProductCard, ProductGallery, VariantSelector
+        ├── context/
+        │   ├── CartContext.jsx       # Carrito global persistente en localStorage
+        │   └── AuthContext.jsx       # Sesión JWT, usuario autenticado y estado 10% bienvenida
+        ├── hooks/
+        │   ├── useCart.js
+        │   ├── useAuth.js
+        │   ├── useProducts.js
+        │   ├── useCategories.js
+        │   └── useCarousel.js
+        ├── pages/
+        │   ├── Home.jsx
+        │   ├── CategoryPage.jsx
+        │   ├── ProductDetailPage.jsx
+        │   ├── LegalPage.jsx         # Incluye rastreo real contra /api/pedidos/rastreo/:codigoGuia
+        │   ├── LoginPage.jsx         # /login
+        │   ├── RegisterPage.jsx      # /registro
+        │   ├── AccountPage.jsx       # /mi-cuenta (perfil, estado 10% bienvenida e historial)
+        │   ├── CheckoutPage.jsx      # /checkout (invitado vs autenticado + cupón + guía real)
+        │   ├── AdminProducts.jsx     # /admin (protegido para rol admin)
+        │   └── NotFoundPage.jsx      # Ruta comodín 404 (*)
+        ├── services/
+        │   ├── apiClient.js          # Fetch centralizado con inyección automática de Bearer token
+        │   ├── authService.js        # /api/auth/* y /api/clientes/*
+        │   ├── productService.js     # /api/productos
+        │   ├── categoryService.js    # /api/categorias
+        │   ├── couponService.js      # /api/cupones
+        │   ├── orderService.js       # /api/pedidos
+        │   └── newsletterService.js  # /api/newsletter
+        ├── data/
+        │   └── mockData.js           # Constantes de UI y fallback controlado
+        └── utils/
+            ├── cn.js
+            ├── formatCurrency.js
+            └── ScrollToTop.jsx
 ```
 
 ---
 
-## 🚦 FLUJO DE TRABAJO EXIGIDO PARA LOS TICKETS
+## 📜 CONTRATOS TÉCNICOS Y REGLAS DE NEGOCIO INVIOLABLES
 
-1. **Paso 1 (Estructura):** El Agente JSX genera el componente atómico en su subcarpeta correspondiente.
-2. **Paso 2 (Estilo):** El Agente Tailwind aplica las clases utilitarias, estados hover/focus y layout responsive.
-3. **Paso 3 (Reactividad):** El Agente State & Hooks conecta los eventos con el `CartContext` o las props correspondientes.
-4. **Paso 4 (Auditoría):** El Agente Auditor (QA) valida el código contra esta orquestación y aprueba la integración.
+### 1. Formato de Respuesta JSON Uniforme (Backend)
+- **Éxito:** `{ "ok": true, "message": "...", "data": { ... } }`
+- **Error:** `{ "ok": false, "message": "...", "errors": [ ... ] }`
+- **Seguridad:** Jamás devolver `password_hash` en ningún endpoint. Jamás exponer detalles internos SQL ni stack traces cuando `NODE_ENV=production`.
+
+### 2. Reglas de Descuento y Checkout (Calculadas 100 % en el Servidor)
+1. **Compra como Invitado (`id_cliente = NULL`):**
+   - No requiere registro ni token JWT.
+   - Debe enviar datos obligatorios de entrega (`nombre_destinatario`, `documento_destinatario`, `telefono_contacto`, `correo_contacto`, `direccion_envio`).
+   - **No recibe el 10 % de primera compra.**
+   - Puede aplicar cupones vigentes donde `solo_registrados = FALSE`.
+2. **Compra de Cliente Registrado (`id_cliente` obtenido exclusivamente desde JWT):**
+   - Dentro de una **transacción SQL** (`BEGIN` ... `COMMIT`), bloquear el registro del cliente con `SELECT ... FOR UPDATE` y las filas de producto con `SELECT ... FOR UPDATE` para evitar condiciones de carrera (doble uso del 10 % o sobreventa de stock).
+   - **1.ª Compra (`descuento_bienvenida_usado = FALSE`):**
+     - Sin cupón: aplica **10 % automático** (`tipo_descuento = 'primera_compra'`), marca `descuento_bienvenida_usado = TRUE`.
+     - Con cupón válido: los descuentos **NO son acumulables**.
+       - Si `cupon.porcentaje > 10`: aplica el cupón (`tipo_descuento = 'cupon'`, `id_cupon = cupon.id_cupon`), incrementa usos del cupón y **conserva** `descuento_bienvenida_usado = FALSE` (o bien se documenta explícitamente; regla oficial: **se conserva `descuento_bienvenida_usado = FALSE` si no se consumió el beneficio de bienvenida, o se aplica el mayor sin acumular** — definir y cubrir con test unitario/integración).
+       - Si `cupon.porcentaje <= 10`: aplica el **10 % de bienvenida** (`tipo_descuento = 'primera_compra'`), marca `descuento_bienvenida_usado = TRUE` y **no consume** el cupón.
+   - **2.ª Compra en adelante (`descuento_bienvenida_usado = TRUE`):**
+     - No aplica 10 % automático; puede aplicar cualquier cupón válido (público o exclusivo de registrados).
+3. **Integridad de Precios y Stock:**
+   - El servidor ignora cualquier `precio`, `subtotal` o `total` enviado por el frontend; lee los precios reales de la tabla `producto`, valida stock disponible por cada ítem, descuenta stock y genera un `codigo_guia` único (`GL-XXXXXX`) dentro de la misma transacción.
+
+---
+
+## 🚦 FLUJO DE TRABAJO POR FASES CON COMPUERTAS QA (QA GATES)
+
+**Ninguna fase puede iniciarse hasta que el Agente Auditor QA apruebe formalmente la fase anterior:**
+1. **Fase 0 (Prerrequisito):** Commit del estado actual + Auditoría del DDL real de `gl_hazlo_tuyo`.
+2. **Fase 1:** Reorganización a Monorepo (`frontend/` vía `git mv` + proxy `/api` + `backend/` + `database/`).
+3. **Fase 2:** Migración SQL (`01_migracion_gl_hazlo_tuyo.sql`) y Seed (`02_seed_gl_hazlo_tuyo.sql`) validados en MySQL.
+4. **Fase 3:** Core de Seguridad Backend (DB pool, `bcrypt`, JWT, middlewares, error handler, respuestas uniformes).
+5. **Fase 4:** Endpoints de Dominio Backend (`auth`, `clientes`, `categorias`, `productos`, `cupones`, `pedidos` transaccionales, `newsletter`) + Swagger y documentación.
+6. **Fase 5:** Integración Frontend React (`AuthContext`, páginas Login/Registro/Mi Cuenta/Checkout, Navbar, CartDrawer, catálogo y rastreo real).
+7. **Fase 6:** Auditoría QA End-to-End, pruebas de seguridad/concurrencia y release final.

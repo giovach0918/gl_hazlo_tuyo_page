@@ -1,10 +1,21 @@
-export { Navbar } from './Navbar';
-export { Footer } from './Footer';
-export { HeroBanner } from './HeroBanner';
-export { ProductCard } from './ProductCard';
-export { CategoryCarousel } from './CategoryCarousel';
-export { ProductCarousel } from './ProductCarousel';
-export { CartDrawer } from './CartDrawer';
-export { VideoSection } from './VideoSection';
-export { TestimonialsSection } from './TestimonialsSection';
-export { WhatsAppButton } from './WhatsAppButton';
+// Common
+export { Navbar } from './common/Navbar';
+export { Footer } from './common/Footer';
+export { WhatsAppButton } from './common/WhatsAppButton';
+export { Button } from './common/Button';
+
+// Cart
+export { CartDrawer } from './cart/CartDrawer';
+export { CartItem } from './cart/CartItem';
+
+// Home
+export { HeroBanner } from './home/HeroBanner';
+export { CategoryCarousel } from './home/CategoryCarousel';
+export { ProductCarousel } from './home/ProductCarousel';
+export { VideoSection } from './home/VideoSection';
+export { TestimonialsSection } from './home/TestimonialsSection';
+
+// Product
+export { ProductCard } from './product/ProductCard';
+export { ProductGallery } from './product/ProductGallery';
+export { VariantSelector } from './product/VariantSelector';

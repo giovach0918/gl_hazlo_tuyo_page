@@ -8,7 +8,7 @@ export default function AdminProducts() {
     <div className="container mx-auto px-4 py-8">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-marca-negro">
+          <h1 className="text-2xl sm:text-3xl font-corporativa font-black text-marca-negro">
             Panel de Administración - Productos
           </h1>
           <p className="text-sm text-marca-gris">
@@ -17,7 +17,7 @@ export default function AdminProducts() {
         </div>
         <button
           type="button"
-          className="bg-marca-primario text-white font-bold px-6 py-3 rounded-xl hover:opacity-90 transition-all shadow-md min-h-[48px]"
+          className="bg-marca-primario hover:bg-indigo-600 text-white font-bold px-6 py-3 rounded-xl transition-all shadow-md min-h-[48px] min-w-[48px] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-marca-primario"
         >
           + Nuevo Producto
         </button>
@@ -38,7 +38,14 @@ export default function AdminProducts() {
             {products.map((p) => (
               <tr key={p.id} className="hover:bg-zinc-50 transition-colors">
                 <td className="p-4 font-bold text-marca-negro flex items-center gap-3">
-                  <img src={p.image} alt="" className="w-10 h-10 rounded-lg object-cover" />
+                  <img
+                    src={p.image}
+                    alt={p.name}
+                    width={40}
+                    height={40}
+                    loading="lazy"
+                    className="w-10 h-10 rounded-lg object-cover"
+                  />
                   <span>{p.name}</span>
                 </td>
                 <td className="p-4 text-zinc-600">{p.category || 'General'}</td>
@@ -50,9 +57,21 @@ export default function AdminProducts() {
                     En Stock
                   </span>
                 </td>
-                <td className="p-4 text-right space-x-2">
-                  <button className="text-indigo-600 hover:underline font-bold text-xs">Editar</button>
-                  <button className="text-red-500 hover:underline font-bold text-xs">Eliminar</button>
+                <td className="p-4 text-right whitespace-nowrap">
+                  <div className="inline-flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-3 py-2 rounded-xl text-marca-primario hover:bg-marca-primario/10 hover:underline font-bold text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-marca-primario"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-3 py-2 rounded-xl text-red-600 hover:bg-red-50 hover:underline font-bold text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-red-500"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
