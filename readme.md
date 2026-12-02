@@ -1,24 +1,22 @@
-# 🚀 GL Hazlo Tuyo - E-Commerce React (SPA)
+# 🚀 GL Hazlo Tuyo — Plataforma E-Commerce Full-Stack (Monorepo)
 
-Plataforma e-commerce moderna, modular y de alto rendimiento para **GL Hazlo Tuyo**, especializada en tecnología para el bienestar, masajeadores ergonómicos, hidratación activa y accesorios de recuperación física.
+Plataforma e-commerce modular, segura y transaccional para **GL Hazlo Tuyo**, especializada en bienestar, masajeadores ergonómicos, hidratación inteligente y accesorios de recuperación física en Colombia (Pago Contra Entrega y envío nacional).
 
-Construida bajo el estándar **SPA (Single Page Application)** con **React 18 + Vite + Tailwind CSS**, integrando un catálogo completo de 12 productos, enrutamiento dinámico, simulador de rastreo de pedidos y arquitectura preparada para conexión con backend en **Node.js y MySQL**.
+Evolucionada a una arquitectura **Monorepo Full-Stack** que conecta una **SPA en React 18 + Vite + Tailwind CSS** (`frontend/`) con una **API REST en capas en Node.js + Express** (`backend/`) respaldada por **MySQL 8.4 (`gl_hazlo_tuyo`)** y scripts SQL versionados (`database/`).
 
 ---
 
-## 🌟 Características Principales
+## 🌟 Funcionalidades Destacadas
 
-* ⚡ **Arquitectura React SPA:** Navegación instantánea sin recarga de página mediante `react-router-dom` v6.
-* 📦 **Catálogo Completo (12 Productos):** Distribución equitativa en 4 categorías oficiales:
-  * **Masajeadores:** Masajeador Facial (AY-1688), Masajeador de Cuello (JT-600), Pistola de Masaje Pro.
-  * **Termos e Hidratación:** Termo Inteligente LED 500ml, Termo Deportivo Inox 1L, Botella Motivacional 2L.
-  * **Bandas de Resistencia:** Set x 5 Bandas Látex, Banda de Tela Antideslizante, Kit Bandas Tubulares.
-  * **Accesorios:** Foam Roller Texturizado, Pelota de Masaje de Corcho, Tapete de Yoga Pro 6mm.
-* 🛒 **Carrito de Compras Reactivo:** Persistencia en `localStorage`, selector dinámico de cantidades, variantes y cálculo de subtotales en tiempo real.
-* 🚚 **Soporte y Rastreo Interactivo:** Simulador de seguimiento de pedidos en `/soporte-rastreo` con timeline en tiempo real (*Coordinadora / Servientrega*).
-* 📜 **Políticas y Garantías Adaptadas a Colombia:** Cobertura de garantía (6, 3 y 1 mes), derecho de retracto (5 días hábiles) y Ley 1581 de protección de datos.
-* 🎨 **Diseño "Elegancia Nocturna GL":** Paleta corporativa con acentos en Morado GL (`#2E2FDC`), fondo nocturno sofisticado (`#0A0B26`), efectos glassmorphism y micro-interacciones hover.
-* ♿ **Accesibilidad y Core Web Vitals:** Áreas mínimas de toque táctil de 48x48px (WCAG 2.2), prevención de saltos de diseño (CLS) con aspect ratios fijos y carga optimizada de recursos.
+* ⚛️ **Frontend React SPA (`frontend/`):** Navegación instantánea (`react-router-dom` v6), componentes atómicos (`common`, `cart`, `home`, `product`), diseño Mobile-First con áreas táctiles ≥ 48×48 px (WCAG 2.2) y proxy `/api` integrado en Vite.
+* 🔐 **Autenticación y Seguridad (`bcrypt` + JWT):** Registro, inicio de sesión, edición de perfil y cambio de contraseña con hashes `bcryptjs` (cost ≥ 10), cabeceras HTTP seguras (`helmet`), CORS por lista blanca y cero exposición de `password_hash`.
+* 🛒 **Checkout Híbrido (Invitado o Cliente Registrado):**
+  * **Compra como Invitado (`id_cliente = NULL`):** Compra rápida ingresando solo datos de envío, sin registro obligatorio.
+  * **10 % OFF Automático en 1.ª Compra:** Exclusivo para clientes registrados (`descuento_bienvenida_usado = FALSE`), calculado y bloqueado en el servidor.
+  * **Cupones Promocionales por Campaña:** Validación en tiempo real en servidor sin acumulación de descuentos y con control de vigencia, monto mínimo y límite de usos.
+* 🏦 **Integridad Transaccional SQL (`SELECT ... FOR UPDATE`):** Precios, subtotales, descuentos y validación/descuento de inventario ejecutados 100 % en el servidor dentro de transacciones ACID con generación única de guía (`GL-XXXXXX`).
+* 🚚 **Rastreo Público en Tiempo Real (`/soporte-rastreo`):** Consulta logística por `codigo_guia` con línea de tiempo real protegiendo datos sensibles (PII) del comprador.
+* 📘 **Documentación API Interactiva:** Swagger OpenAPI 3.0 en `/api-docs`, guía detallada en `backend/docs/API_DOCUMENTATION.md` y colección ejecutable en `backend/docs/pruebas_api.http`.
 
 ---
 
@@ -26,75 +24,64 @@ Construida bajo el estándar **SPA (Single Page Application)** con **React 18 + 
 
 | Capa | Tecnología |
 | :--- | :--- |
-| **Framework / Biblioteca** | React 18.3 |
-| **Empaquetador y Servidor Dev** | Vite 5.4 |
-| **Enrutamiento** | React Router DOM v6 |
-| **Estilos y Diseño UI** | Tailwind CSS v3 + PostCSS + Autoprefixer |
-| **Gestión de Estado** | React Hooks (`useState`, `useEffect`, `useContext`, `useMemo`) |
-| **Almacenamiento de Assets** | `public/assets/` (Rutas absolutas blindadas para SPA) |
-| **Backend Preparado** | Node.js + Express + MySQL (`schema.sql` listo) |
+| **Frontend** | React 18.3 · Vite 5.4 · React Router DOM v6 · Tailwind CSS v3 |
+| **Estado Global Frontend** | `AuthContext` (JWT + perfil real) · `CartContext` (`useReducer` + `localStorage`) |
+| **Backend API REST** | Node.js · Express 4 · `mysql2/promise` · `helmet` · `cors` · `dotenv` |
+| **Seguridad** | `bcryptjs` (salt rounds ≥ 10) · `jsonwebtoken` (JWT) · Control de roles (`cliente` / `admin`) |
+| **Base de Datos** | MySQL 8.4 (`InnoDB`, `utf8mb4_0900_ai_ci`) — esquema `gl_hazlo_tuyo` |
+| **Documentación API** | `swagger-jsdoc` · `swagger-ui-express` (`/api-docs`) · Markdown + `.http` |
 
 ---
 
-## 📂 Arquitectura del Proyecto
+## 📂 Arquitectura del Monorepo
 
 ```text
 gl_hazlo_tuyo_page/
-├── index.html                   # Entry point de Vite con <div id="root"></div>
-├── vite.config.js               # Configuración oficial de Vite + Plugin React
-├── tailwind.config.js           # Paleta corporativa (#2E2FDC, #0A0B26) y tipografías
-├── postcss.config.js            # Plugins PostCSS
-├── package.json                 # Dependencias y scripts npm
+├── database/                              # Scripts SQL versionados (MySQL 8.4)
+│   ├── 01_migracion_gl_hazlo_tuyo.sql     # Evolución de tablas, FKs, CHECKs e índices
+│   └── 02_seed_gl_hazlo_tuyo.sql          # Seed idempotente: 4 categorías, 12 productos, cupones y admin
 │
-├── public/                      # Assets estáticos servidos en la raíz
-│   └── assets/                  # 26 fotografías y banners (Hero.jpg, prod-*.jpg)
+├── backend/                               # API REST Node.js + Express en capas estrictas
+│   ├── .env.example                       # Plantilla segura de variables de entorno
+│   ├── package.json
+│   ├── server.js                          # Punto de arranque HTTP (:3000)
+│   ├── docs/
+│   │   ├── API_DOCUMENTATION.md           # Referencia completa de endpoints y contratos JSON
+│   │   └── pruebas_api.http               # Casos de prueba HTTP listos para ejecutar
+│   └── src/
+│       ├── app.js                         # Middlewares globales, rutas /api y Swagger /api-docs
+│       ├── config/                        # env.js, db.js (pool MySQL2), swagger.js
+│       ├── middlewares/                   # auth, optionalAuth, role y manejador central de errores
+│       ├── models/                        # Capa de acceso a datos (SOLO SQL parametrizado)
+│       ├── services/                      # Reglas de negocio y transacciones ACID
+│       ├── controllers/                   # Capa HTTP (req/res con JSON uniforme)
+│       ├── routes/                        # Enrutadores modulares por dominio
+│       └── utils/                         # apiResponse, password (bcrypt), jwt y generador de guías
 │
-├── src/
-│   ├── components/              # Componentes atómicos reutilizables
-│   │   ├── Navbar.jsx           # Encabezado sticky, menú responsive y badge de carrito
-│   │   ├── Footer.jsx           # Footer corporativo "Elegancia Nocturna"
-│   │   ├── HeroBanner.jsx       # Banner de conversión con overlay profundo
-│   │   ├── CategoryCarousel.jsx # Carrusel con scroll snap de categorías
-│   │   ├── ProductCarousel.jsx  # Carrusel y grid de productos destacados
-│   │   ├── ProductCard.jsx      # Tarjeta de producto con precios COP y acciones
-│   │   ├── CartDrawer.jsx       # Carrito lateral deslizable interactivo
-│   │   ├── VideoSection.jsx     # Sección de video demostrativo de productos
-│   │   ├── TestimonialsSection.jsx # Prueba social y comentarios de clientes
-│   │   └── WhatsAppButton.jsx   # Botón flotante para atención directa
-│   │
-│   ├── pages/                   # Vistas principales enrutadas
-│   │   ├── Home.jsx             # Portada principal
-│   │   ├── CategoryPage.jsx     # Catálogo filtrado por categoría
-│   │   ├── ProductDetailPage.jsx# Ficha técnica individual con variantes y badges
-│   │   ├── LegalPage.jsx        # Vistas de soporte, rastreador y políticas
-│   │   └── AdminProducts.jsx    # Panel de administración de inventario
-│   │
-│   ├── data/
-│   │   └── mockData.js          # Datos normalizados de los 12 productos y navegación
-│   │
-│   ├── context/
-│   │   └── CartContext.jsx      # Estado global del carrito de compras
-│   │
-│   ├── services/
-│   │   └── api.js               # Cliente HTTP hacia API Node.js / MySQL
-│   │
-│   ├── utils/
-│   │   └── ScrollToTop.jsx      # Reseteo de scroll automático al cambiar de vista
-│   │
-│   ├── App.jsx                  # Enrutador principal SPA (<BrowserRouter>)
-│   ├── main.jsx                 # Montaje en el DOM
-│   └── index.css                # Directivas Tailwind y Google Fonts
+├── frontend/                              # Aplicación SPA React 18 + Vite + Tailwind CSS
+│   ├── index.html
+│   ├── vite.config.js                     # Servidor :5173 + proxy '/api' -> http://localhost:3000
+│   ├── tailwind.config.js
+│   ├── public/assets/                     # Recursos gráficos estáticos servidos en /assets/*
+│   └── src/
+│       ├── components/                    # common/, cart/, home/, product/
+│       ├── context/                       # AuthContext.jsx y CartContext.jsx
+│       ├── hooks/                         # useAuth, useCart, useProducts, useCategories, useCarousel
+│       ├── pages/                         # Home, Category, ProductDetail, Login, Register, Account, Checkout, Legal, Admin, 404
+│       ├── services/                      # apiClient (Bearer token) + servicios por entidad
+│       └── utils/                         # formatCurrency, cn, ScrollToTop
 │
-└── orquestacion.md              # Documentación de reglas y arquitectura WebArchitect-AI
+├── orquestacion.md                        # Gobierno de arquitectura y fronteras WebArchitect-AI
+└── readme.md                              # Documentación general del Monorepo
 ```
 
 ---
 
-## 🚀 Instalación y Puesta en Marcha
+## ⚙️ Instalación y Puesta en Marcha Local
 
 ### Prerrequisitos
-* Node.js v18.0 o superior instalado.
-* Gestor de paquetes npm o yarn.
+* **Node.js** v18+ (recomendado v20+) y `npm`
+* **MySQL Server** 8.0 / 8.4 con la base de datos `gl_hazlo_tuyo` creada
 
 ### 1. Clonar el repositorio
 ```bash
@@ -102,31 +89,58 @@ git clone https://github.com/giovach0918/gl_hazlo_tuyo_page.git
 cd gl_hazlo_tuyo_page
 ```
 
-### 2. Instalar dependencias
+### 2. Preparar la Base de Datos MySQL (`database/`)
+Ejecuta en orden sobre tu instancia local de MySQL (`gl_hazlo_tuyo`):
 ```bash
-npm install
+mysql -u root -p gl_hazlo_tuyo < database/01_migracion_gl_hazlo_tuyo.sql
+mysql -u root -p gl_hazlo_tuyo < database/02_seed_gl_hazlo_tuyo.sql
 ```
 
-### 3. Iniciar el servidor de desarrollo local
+### 3. Configurar e iniciar el Backend (`backend/` en `:3000`)
 ```bash
+cd backend
+cp .env.example .env
+# Edita backend/.env con tu DB_PASSWORD local y un JWT_SECRET seguro (mín. 32 caracteres)
+npm install
 npm run dev
 ```
-La aplicación se abrirá automáticamente en: `http://localhost:5173`
+* **Healthcheck:** `http://localhost:3000/api/health`
+* **Swagger UI interactivo:** `http://localhost:3000/api-docs`
 
-### 4. Compilar para producción
+### 4. Configurar e iniciar el Frontend (`frontend/` en `:5173`)
+En una segunda terminal:
 ```bash
-npm run build
+cd frontend
+npm install
+npm run dev
 ```
-Genera la carpeta optimizada y minificada `dist/` lista para ser desplegada en Vercel, Netlify, Hostinger o cualquier CDN.
+* **Tienda Web:** `http://localhost:5173`
+* **Build de producción:** `cd frontend && npm run build` (genera `frontend/dist/`)
 
 ---
 
-## 👨‍💻 Metodología y Equipo de Agentes (WebArchitect-AI)
-El proyecto fue construido bajo la orquestación de agentes especializados con separación estricta de responsabilidades:
-* **Agente React JSX:** Estructura atómica, accesibilidad ARIA y props.
-* **Agente Tailwind UI:** Estilos dinámicos, diseño mobile-first y paleta de marca.
-* **Agente State & Hooks:** Gestión reactiva del estado, hooks personalizados y enrutador.
-* **Agente Auditor QA:** Control de calidad, auditoría de código, testing y blindaje de assets.
+## 🔗 Resumen de Módulos de la API REST (`/api`)
+
+| Recurso | Rutas Principales | Acceso |
+| :--- | :--- | :--- |
+| **Salud y Docs** | `GET /api/health` · `GET /api-docs` | Público |
+| **Autenticación** | `POST /api/auth/registro` · `POST /api/auth/login` · `GET /api/auth/perfil` | Público / JWT |
+| **Clientes** | `GET/PUT /api/clientes/perfil` · `PUT /api/clientes/password` | JWT (`cliente` / `admin`) |
+| **Categorías** | `GET /api/categorias` · `GET /api/categorias/:identificador` · CRUD `/api/categorias` | Público / `admin` |
+| **Productos** | `GET /api/productos` · `GET /api/productos/slug/:slug` · `GET /api/productos/sku/:sku` · CRUD | Público / `admin` |
+| **Cupones** | `GET /api/cupones/activos` · `POST /api/cupones/validar` · CRUD `/api/cupones` | `optionalAuth` / `admin` |
+| **Pedidos** | `POST /api/pedidos` · `GET /api/pedidos/mis-pedidos` · `GET /api/pedidos/rastreo/:codigoGuia` | `optionalAuth` / JWT / Público |
+| **Newsletter** | `POST /api/newsletter/suscribir` | Público |
+
+Consulta el detalle completo de parámetros, encabezados y respuestas JSON en [backend/docs/API_DOCUMENTATION.md](backend/docs/API_DOCUMENTATION.md).
+
+---
+
+## 👨‍💻 Metodología WebArchitect-AI
+Desarrollado bajo separación estricta de responsabilidades por capas y compuertas de calidad (QA Gates):
+* **Equipo Datos & Backend:** Agente DBA / SQL · Agente Seguridad & Core · Agente API & Dominio · Agente Documentación API.
+* **Equipo Frontend:** Agente React JSX · Agente Tailwind UI · Agente React State & Hooks.
+* **Gobierno Técnico:** Agente Auditor QA (auditoría de fronteras, seguridad, transacciones y pruebas End-to-End).
 
 ---
 
