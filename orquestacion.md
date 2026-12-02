@@ -63,7 +63,8 @@ gl_hazlo_tuyo_page/
 ├── orquestacion.md                   # Única Fuente de Verdad Full-Stack (WebArchitect-AI)
 ├── readme.md                         # Documentación general del Monorepo
 │
-├── database/                         # Scripts SQL versionados para MySQL `gl_hazlo_tuyo`
+├── database/                         # Scripts SQL idempotentes y versionados para MySQL `gl_hazlo_tuyo`
+│   ├── 00_schema_base_gl_hazlo_tuyo.sql
 │   ├── 01_migracion_gl_hazlo_tuyo.sql
 │   └── 02_seed_gl_hazlo_tuyo.sql
 │
@@ -73,6 +74,7 @@ gl_hazlo_tuyo_page/
 │   ├── server.js                     # Arranque del servidor HTTP
 │   ├── docs/
 │   │   ├── API_DOCUMENTATION.md      # Catálogo completo de endpoints (método, headers, body, respuestas)
+│   │   ├── postman_collection.json   # Colección Postman v2.1 con {{baseUrl}}, {{token}} y ejemplos JSON
 │   │   └── pruebas_api.http          # Colección ejecutable de pruebas REST
 │   └── src/
 │       ├── app.js                    # Instancia Express, CORS, JSON, rutas y Swagger /api-docs

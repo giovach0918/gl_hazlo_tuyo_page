@@ -1,7 +1,8 @@
 # Documentación Oficial de la API REST — GL Hazlo Tuyo
 
 **Base URL (Desarrollo):** `http://localhost:3000/api`  
-**Swagger Interactivo (OpenAPI 3.0):** `http://localhost:3000/api-docs`  
+**Swagger Interactivo (OpenAPI 3.0):** `http://localhost:3000/api-docs` (`http://localhost:3000/api-docs.json`)  
+**Colección Postman v2.1:** `backend/docs/postman_collection.json` (`{{baseUrl}}`, `{{token}}`, `{{codigoGuia}}`)  
 **Base de Datos:** MySQL 8.4 (`gl_hazlo_tuyo`)
 
 ---

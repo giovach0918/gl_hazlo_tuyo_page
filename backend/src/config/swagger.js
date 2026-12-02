@@ -7,7 +7,7 @@ const swaggerDefinition = {
     title: 'GL Hazlo Tuyo - API REST E-Commerce',
     version: '1.0.0',
     description:
-      'API REST oficial de GL Hazlo Tuyo (Node.js + Express + MySQL 8.4). Soporta catálogo real, autenticación JWT, checkout transaccional de invitados y clientes registrados con regla de 10 % en primera compra no acumulable con cupones, rastreo por guía y newsletter.',
+      'API REST oficial de GL Hazlo Tuyo (Node.js + Express + MySQL 8.4). Soporta catálogo real, autenticación JWT, checkout transaccional de invitados y clientes registrados con regla de 10 % en primera compra no acumulable con cupones, rastreo por guía, CRUD administrativo y newsletter.',
   },
   servers: [
     {
@@ -68,6 +68,16 @@ const swaggerDefinition = {
           total_productos: { type: 'integer', example: 3 },
         },
       },
+      CategoriaInput: {
+        type: 'object',
+        required: ['nombre_categoria'],
+        properties: {
+          nombre_categoria: { type: 'string', example: 'Recuperación Deportiva' },
+          slug: { type: 'string', example: 'recuperacion-deportiva' },
+          descripcion: { type: 'string', nullable: true, example: 'Equipos avanzados de fisioterapia en casa.' },
+          imagen: { type: 'string', nullable: true, example: '/assets/cat-masajeadores.jpg' },
+        },
+      },
       Producto: {
         type: 'object',
         properties: {
@@ -86,6 +96,38 @@ const swaggerDefinition = {
           categoria_slug: { type: 'string', example: 'masajeadores' },
         },
       },
+      ProductoInput: {
+        type: 'object',
+        required: ['sku_producto', 'nombre_producto', 'slug', 'precio', 'id_categoria'],
+        properties: {
+          sku_producto: { type: 'string', example: 'GL-COMPRESION-01' },
+          nombre_producto: { type: 'string', example: 'Botas de Compresión Neumática' },
+          slug: { type: 'string', example: 'botas-compresion-pro' },
+          descripcion: { type: 'string', nullable: true, example: 'Recuperación linfática y muscular para piernas.' },
+          precio: { type: 'number', example: 249900 },
+          precio_anterior: { type: 'number', nullable: true, example: 320000 },
+          imagen: { type: 'string', nullable: true, example: '/assets/prod-pistola.jpg' },
+          destacado: { type: 'boolean', example: false },
+          variantes: { type: 'array', items: { type: 'string' }, example: ['Talla M', 'Talla L'] },
+          stock: { type: 'integer', example: 15 },
+          id_categoria: { type: 'integer', example: 1 },
+        },
+      },
+      ProductoUpdateInput: {
+        type: 'object',
+        properties: {
+          nombre_producto: { type: 'string', example: 'Botas de Compresión Neumática Pro' },
+          slug: { type: 'string', example: 'botas-compresion-pro' },
+          descripcion: { type: 'string', nullable: true },
+          precio: { type: 'number', example: 239900 },
+          precio_anterior: { type: 'number', nullable: true, example: 320000 },
+          imagen: { type: 'string', nullable: true },
+          destacado: { type: 'boolean', example: true },
+          variantes: { type: 'array', items: { type: 'string' } },
+          stock: { type: 'integer', example: 20 },
+          id_categoria: { type: 'integer', example: 1 },
+        },
+      },
       Cupon: {
         type: 'object',
         properties: {
@@ -95,10 +137,25 @@ const swaggerDefinition = {
           porcentaje_descuento: { type: 'number', example: 15 },
           monto_minimo: { type: 'number', example: 50000 },
           solo_registrados: { type: 'boolean', example: true },
-          activo: { type: 'boolean', example: true },
+          activo: { type: 'boolean', example: false },
           usos_maximos: { type: 'integer', nullable: true, example: 100 },
           usos_actuales: { type: 'integer', example: 0 },
           fecha_inicio: { type: 'string', format: 'date-time' },
+          fecha_fin: { type: 'string', format: 'date-time', nullable: true },
+        },
+      },
+      CuponInput: {
+        type: 'object',
+        required: ['codigo', 'porcentaje_descuento'],
+        properties: {
+          codigo: { type: 'string', example: 'CAMPANA12' },
+          descripcion: { type: 'string', nullable: true, example: 'Campaña especial de fin de semana (12 % OFF).' },
+          porcentaje_descuento: { type: 'number', example: 12 },
+          monto_minimo: { type: 'number', example: 60000 },
+          solo_registrados: { type: 'boolean', example: false },
+          activo: { type: 'boolean', example: true },
+          usos_maximos: { type: 'integer', nullable: true, example: 50 },
+          fecha_inicio: { type: 'string', format: 'date-time', nullable: true },
           fecha_fin: { type: 'string', format: 'date-time', nullable: true },
         },
       },
@@ -123,12 +180,20 @@ const swaggerDefinition = {
           telefono_contacto: { type: 'string', example: '3109876543' },
           correo_contacto: { type: 'string', format: 'email', example: 'carlos@correo.com' },
           direccion_envio: { type: 'string', example: 'Calle 100 # 19-61 Apto 402, Bogotá' },
-          codigo_cupon: { type: 'string', nullable: true, example: 'INVITADO8' },
+          codigo_cupon: { type: 'string', nullable: true, example: 'CAMPANA12' },
+        },
+      },
+      NewsletterInput: {
+        type: 'object',
+        required: ['correo'],
+        properties: {
+          correo: { type: 'string', format: 'email', example: 'cliente@ejemplo.com' },
         },
       },
     },
   },
   paths: {
+    // ================= SISTEMA =================
     '/api/health': {
       get: {
         tags: ['Sistema'],
@@ -136,10 +201,12 @@ const swaggerDefinition = {
         responses: { 200: { description: 'Servidor y base de datos operativos' } },
       },
     },
+
+    // ================= AUTENTICACIÓN =================
     '/api/auth/registro': {
       post: {
         tags: ['Autenticación'],
-        summary: 'Registro de nuevo cliente (habilita 10 % en primera compra). Alias temporal: /api/auth/register',
+        summary: 'Registro de nuevo cliente (habilita 10 % en primera compra)',
         requestBody: {
           required: true,
           content: {
@@ -166,6 +233,32 @@ const swaggerDefinition = {
           400: { description: 'Datos inválidos' },
           409: { description: 'Correo o documento duplicado' },
         },
+      },
+    },
+    '/api/auth/register': {
+      post: {
+        tags: ['Autenticación'],
+        deprecated: true,
+        summary: 'Alias de compatibilidad para POST /api/auth/registro',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['documento', 'nombres', 'apellidos', 'correo', 'password'],
+                properties: {
+                  documento: { type: 'string', example: '1020304050' },
+                  nombres: { type: 'string', example: 'Laura' },
+                  apellidos: { type: 'string', example: 'Martínez' },
+                  correo: { type: 'string', example: 'laura@ejemplo.com' },
+                  password: { type: 'string', example: 'ClaveSegura2026!' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Cliente registrado con token JWT' } },
       },
     },
     '/api/auth/login': {
@@ -196,17 +289,28 @@ const swaggerDefinition = {
     '/api/auth/perfil': {
       get: {
         tags: ['Autenticación'],
-        summary: 'Obtiene el perfil actualizado del usuario autenticado + descuento_bienvenida_usado. Alias temporal: /api/auth/me',
+        summary: 'Obtiene el perfil actualizado del usuario autenticado y estado del 10 % bienvenida',
         security: [{ bearerAuth: [] }],
         responses: { 200: { description: 'Perfil actual' }, 401: { description: 'No autenticado' } },
       },
     },
+    '/api/auth/me': {
+      get: {
+        tags: ['Autenticación'],
+        deprecated: true,
+        summary: 'Alias de compatibilidad para GET /api/auth/perfil',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Perfil actual' }, 401: { description: 'No autenticado' } },
+      },
+    },
+
+    // ================= CLIENTES =================
     '/api/clientes/perfil': {
       get: {
         tags: ['Clientes'],
         summary: 'Consultar perfil propio y estado del 10 % de bienvenida',
         security: [{ bearerAuth: [] }],
-        responses: { 200: { description: 'Perfil obtenido' } },
+        responses: { 200: { description: 'Perfil obtenido' }, 401: { description: 'No autenticado' } },
       },
       put: {
         tags: ['Clientes'],
@@ -219,17 +323,17 @@ const swaggerDefinition = {
               schema: {
                 type: 'object',
                 properties: {
-                  nombres: { type: 'string' },
-                  apellidos: { type: 'string' },
-                  telefono: { type: 'string' },
-                  direccion: { type: 'string' },
-                  acepta_novedades: { type: 'boolean' },
+                  nombres: { type: 'string', example: 'Laura Camila' },
+                  apellidos: { type: 'string', example: 'Martínez' },
+                  telefono: { type: 'string', nullable: true, example: '3001234567' },
+                  direccion: { type: 'string', nullable: true, example: 'Cra 15 # 85-20, Bogotá' },
+                  acepta_novedades: { type: 'boolean', example: true },
                 },
               },
             },
           },
         },
-        responses: { 200: { description: 'Perfil actualizado' } },
+        responses: { 200: { description: 'Perfil actualizado' }, 400: { description: 'Datos inválidos' } },
       },
     },
     '/api/clientes/password': {
@@ -245,20 +349,20 @@ const swaggerDefinition = {
                 type: 'object',
                 required: ['password_actual', 'password_nueva'],
                 properties: {
-                  password_actual: { type: 'string' },
-                  password_nueva: { type: 'string' },
+                  password_actual: { type: 'string', example: 'ClaveSegura2026!' },
+                  password_nueva: { type: 'string', example: 'NuevaClave2026!' },
                 },
               },
             },
           },
         },
-        responses: { 200: { description: 'Contraseña actualizada' } },
+        responses: { 200: { description: 'Contraseña actualizada' }, 401: { description: 'Contraseña actual incorrecta' } },
       },
     },
     '/api/clientes/mis-pedidos': {
       get: {
         tags: ['Clientes'],
-        summary: 'Historial de pedidos del cliente autenticado',
+        summary: 'Historial de pedidos del cliente autenticado (alias de /api/pedidos/mis-pedidos)',
         security: [{ bearerAuth: [] }],
         responses: { 200: { description: 'Listado de pedidos del cliente' } },
       },
@@ -266,32 +370,85 @@ const swaggerDefinition = {
     '/api/clientes': {
       get: {
         tags: ['Clientes'],
-        summary: 'Listar todos los clientes (solo Admin)',
+        summary: 'Listar todos los clientes registrados (solo Admin)',
         security: [{ bearerAuth: [] }],
-        responses: { 200: { description: 'Listado de clientes sin password_hash' }, 403: { description: 'Prohibido' } },
+        responses: {
+          200: { description: 'Listado de clientes sanitizado (sin credenciales)' },
+          403: { description: 'Requiere rol admin' },
+        },
       },
     },
+
+    // ================= CATEGORÍAS =================
     '/api/categorias': {
       get: {
         tags: ['Categorías'],
-        summary: 'Listar todas las categorías',
+        summary: 'Listar todas las categorías con conteo de productos',
         responses: { 200: { description: 'Categorías obtenidas' } },
       },
       post: {
         tags: ['Categorías'],
-        summary: 'Crear categoría (solo Admin)',
+        summary: 'Crear nueva categoría (solo Admin)',
         security: [{ bearerAuth: [] }],
-        responses: { 201: { description: 'Categoría creada' } },
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/CategoriaInput' },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Categoría creada' },
+          400: { description: 'Datos inválidos' },
+          403: { description: 'Requiere rol admin' },
+          409: { description: 'Nombre o slug duplicado' },
+        },
       },
     },
     '/api/categorias/{identificador}': {
       get: {
         tags: ['Categorías'],
         summary: 'Obtener categoría por ID numérico o slug',
-        parameters: [{ name: 'identificador', in: 'path', required: true, schema: { type: 'string' } }],
+        parameters: [{ name: 'identificador', in: 'path', required: true, schema: { type: 'string', example: 'masajeadores' } }],
         responses: { 200: { description: 'Categoría encontrada' }, 404: { description: 'No encontrada' } },
       },
     },
+    '/api/categorias/{id}': {
+      put: {
+        tags: ['Categorías'],
+        summary: 'Actualizar categoría por ID (solo Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 1 } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/CategoriaInput' },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Categoría actualizada' },
+          403: { description: 'Requiere rol admin' },
+          404: { description: 'No encontrada' },
+        },
+      },
+      delete: {
+        tags: ['Categorías'],
+        summary: 'Eliminar categoría sin productos asociados (solo Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 5 } }],
+        responses: {
+          200: { description: 'Categoría eliminada' },
+          403: { description: 'Requiere rol admin' },
+          404: { description: 'No encontrada' },
+          409: { description: 'Tiene productos asociados' },
+        },
+      },
+    },
+
+    // ================= PRODUCTOS =================
     '/api/productos': {
       get: {
         tags: ['Productos'],
@@ -305,9 +462,22 @@ const swaggerDefinition = {
       },
       post: {
         tags: ['Productos'],
-        summary: 'Crear producto (solo Admin)',
+        summary: 'Crear producto nuevo (solo Admin)',
         security: [{ bearerAuth: [] }],
-        responses: { 201: { description: 'Producto creado' } },
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/ProductoInput' },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Producto creado' },
+          400: { description: 'Datos inválidos' },
+          403: { description: 'Requiere rol admin' },
+          409: { description: 'SKU o slug duplicado' },
+        },
       },
     },
     '/api/productos/sku/{sku}': {
@@ -330,10 +500,45 @@ const swaggerDefinition = {
       get: {
         tags: ['Productos'],
         summary: 'Obtener detalle de producto por SKU o slug (comodín compatible)',
-        parameters: [{ name: 'identificador', in: 'path', required: true, schema: { type: 'string' } }],
+        parameters: [{ name: 'identificador', in: 'path', required: true, schema: { type: 'string', example: 'ay1688' } }],
         responses: { 200: { description: 'Producto encontrado' }, 404: { description: 'No encontrado' } },
       },
     },
+    '/api/productos/{sku}': {
+      put: {
+        tags: ['Productos'],
+        summary: 'Actualizar producto existente por SKU (solo Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'sku', in: 'path', required: true, schema: { type: 'string', example: 'GL-FACIAL-AY1688' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/ProductoUpdateInput' },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Producto actualizado' },
+          403: { description: 'Requiere rol admin' },
+          404: { description: 'Producto no encontrado' },
+        },
+      },
+      delete: {
+        tags: ['Productos'],
+        summary: 'Eliminar producto por SKU si no tiene pedidos asociados (solo Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'sku', in: 'path', required: true, schema: { type: 'string', example: 'GL-COMPRESION-01' } }],
+        responses: {
+          200: { description: 'Producto eliminado' },
+          403: { description: 'Requiere rol admin' },
+          404: { description: 'Producto no encontrado' },
+          409: { description: 'Producto referenciado en pedidos existentes' },
+        },
+      },
+    },
+
+    // ================= CUPONES =================
     '/api/cupones/activos': {
       get: {
         tags: ['Cupones'],
@@ -345,7 +550,7 @@ const swaggerDefinition = {
     '/api/cupones/validar': {
       post: {
         tags: ['Cupones'],
-        summary: 'Validar cupón de descuento (invitado o registrado con Bearer opcional)',
+        summary: 'Validar código de cupón frente al subtotal o ítems (Bearer opcional)',
         security: [{ bearerAuth: [] }, {}],
         requestBody: {
           required: true,
@@ -355,20 +560,86 @@ const swaggerDefinition = {
                 type: 'object',
                 required: ['codigo'],
                 properties: {
-                  codigo: { type: 'string', example: 'VIP15' },
+                  codigo: { type: 'string', example: 'CAMPANA12' },
                   subtotal: { type: 'number', example: 89900 },
                 },
               },
             },
           },
         },
-        responses: { 200: { description: 'Cupón válido y descuento estimado' }, 403: { description: 'Solo registrados' } },
+        responses: {
+          200: { description: 'Cupón válido y cálculo estimado' },
+          400: { description: 'Cupón vencido, inactivo o monto mínimo insuficiente' },
+          403: { description: 'Cupón exclusivo para clientes registrados' },
+          404: { description: 'Cupón no existe' },
+        },
       },
     },
+    '/api/cupones': {
+      get: {
+        tags: ['Cupones'],
+        summary: 'Listar todos los cupones incluyendo inactivos y métricas de uso (solo Admin)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Listado completo de cupones' }, 403: { description: 'Requiere rol admin' } },
+      },
+      post: {
+        tags: ['Cupones'],
+        summary: 'Crear nuevo cupón promocional de campaña (solo Admin)',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/CuponInput' },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Cupón creado' },
+          400: { description: 'Datos inválidos' },
+          403: { description: 'Requiere rol admin' },
+          409: { description: 'Código de cupón duplicado' },
+        },
+      },
+    },
+    '/api/cupones/{id}': {
+      put: {
+        tags: ['Cupones'],
+        summary: 'Actualizar cupón existente — activar/desactivar campaña o vigencia (solo Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 1 } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/CuponInput' },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Cupón actualizado' },
+          403: { description: 'Requiere rol admin' },
+          404: { description: 'Cupón no encontrado' },
+        },
+      },
+      delete: {
+        tags: ['Cupones'],
+        summary: 'Eliminar cupón promocional (solo Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 4 } }],
+        responses: {
+          200: { description: 'Cupón eliminado' },
+          403: { description: 'Requiere rol admin' },
+          404: { description: 'Cupón no encontrado' },
+        },
+      },
+    },
+
+    // ================= PEDIDOS =================
     '/api/pedidos': {
       post: {
         tags: ['Pedidos'],
-        summary: 'Crear pedido transaccional (Invitado sin JWT o Cliente Registrado con JWT)',
+        summary: 'Crear pedido transaccional ACID (Invitado sin JWT o Cliente Registrado con JWT)',
         security: [{ bearerAuth: [] }, {}],
         requestBody: {
           required: true,
@@ -379,33 +650,67 @@ const swaggerDefinition = {
           },
         },
         responses: {
-          201: { description: 'Pedido creado con guía GL-XXXXXX y stock actualizado' },
+          201: { description: 'Pedido creado con guía GL-XXXXXX y stock descontado' },
           400: { description: 'Datos inválidos' },
           409: { description: 'Stock insuficiente' },
         },
       },
       get: {
         tags: ['Pedidos'],
-        summary: 'Listar todos los pedidos (solo Admin)',
+        summary: 'Listar todos los pedidos del sistema con filtro opcional por estado (solo Admin)',
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: 'estado', in: 'query', schema: { type: 'string' } }],
-        responses: { 200: { description: 'Listado de pedidos' } },
+        parameters: [
+          {
+            name: 'estado',
+            in: 'query',
+            schema: {
+              type: 'string',
+              enum: ['Pendiente', 'Confirmado', 'En Preparación', 'Enviado', 'Entregado', 'Cancelado'],
+            },
+          },
+        ],
+        responses: { 200: { description: 'Listado general de pedidos' }, 403: { description: 'Requiere rol admin' } },
+      },
+    },
+    '/api/pedidos/mis-pedidos': {
+      get: {
+        tags: ['Pedidos'],
+        summary: 'Obtener historial de pedidos propios del cliente autenticado',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'Historial de pedidos del usuario' },
+          401: { description: 'Autenticación requerida' },
+        },
       },
     },
     '/api/pedidos/rastreo/{codigoGuia}': {
       get: {
         tags: ['Pedidos'],
-        summary: 'Rastrear estado e historial de un pedido por código de guía (Público)',
+        summary: 'Rastrear estado e historial logístico por código de guía (Público, sin exponer PII sensible)',
         parameters: [{ name: 'codigoGuia', in: 'path', required: true, schema: { type: 'string', example: 'GL-A2B3C4' } }],
         responses: { 200: { description: 'Información de rastreo' }, 404: { description: 'Guía no encontrada' } },
+      },
+    },
+    '/api/pedidos/{id}': {
+      get: {
+        tags: ['Pedidos'],
+        summary: 'Obtener detalle completo de un pedido por ID (solo propietario o Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 1 } }],
+        responses: {
+          200: { description: 'Detalle del pedido' },
+          401: { description: 'No autenticado' },
+          403: { description: 'No es propietario ni admin' },
+          404: { description: 'Pedido no encontrado' },
+        },
       },
     },
     '/api/pedidos/{id}/estado': {
       patch: {
         tags: ['Pedidos'],
-        summary: 'Actualizar estado logístico del pedido (solo Admin)',
+        summary: 'Actualizar estado logístico del pedido — restaura stock automáticamente si pasa a Cancelado (solo Admin)',
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 1 } }],
         requestBody: {
           required: true,
           content: {
@@ -423,7 +728,35 @@ const swaggerDefinition = {
             },
           },
         },
-        responses: { 200: { description: 'Estado actualizado' } },
+        responses: {
+          200: { description: 'Estado actualizado' },
+          403: { description: 'Requiere rol admin' },
+          404: { description: 'Pedido no encontrado' },
+          409: { description: 'Transición de estado inválida' },
+        },
+      },
+    },
+
+    // ================= NEWSLETTER =================
+    '/api/newsletter': {
+      get: {
+        tags: ['Newsletter'],
+        summary: 'Listar todos los suscriptores del boletín (solo Admin)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Listado de suscriptores' }, 403: { description: 'Requiere rol admin' } },
+      },
+      post: {
+        tags: ['Newsletter'],
+        summary: 'Suscribir correo electrónico al boletín (ruta raíz equivalente a /suscribir)',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/NewsletterInput' },
+            },
+          },
+        },
+        responses: { 201: { description: 'Suscrito' }, 200: { description: 'Ya suscrito o reactivado' } },
       },
     },
     '/api/newsletter/suscribir': {
@@ -434,15 +767,26 @@ const swaggerDefinition = {
           required: true,
           content: {
             'application/json': {
-              schema: {
-                type: 'object',
-                required: ['correo'],
-                properties: { correo: { type: 'string', format: 'email', example: 'cliente@ejemplo.com' } },
-              },
+              schema: { $ref: '#/components/schemas/NewsletterInput' },
             },
           },
         },
         responses: { 201: { description: 'Suscrito' }, 200: { description: 'Ya suscrito o reactivado' } },
+      },
+    },
+    '/api/newsletter/desuscribir': {
+      post: {
+        tags: ['Newsletter'],
+        summary: 'Cancelar suscripción de un correo electrónico en el boletín',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/NewsletterInput' },
+            },
+          },
+        },
+        responses: { 200: { description: 'Suscripción desactivada' }, 404: { description: 'Correo no encontrado' } },
       },
     },
   },

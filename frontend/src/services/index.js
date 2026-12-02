@@ -13,4 +13,3 @@ export { categoryService, mapCategoryFromApi } from './categoryService';
 export { couponService } from './couponService';
 export { orderService } from './orderService';
 export { newsletterService } from './newsletterService';
-export { api } from './api';

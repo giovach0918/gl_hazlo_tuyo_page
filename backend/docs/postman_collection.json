@@ -1,0 +1,531 @@
+{
+  "info": {
+    "_postman_id": "9f6d2c10-4b88-4e2f-9a11-77c0ffee2026",
+    "name": "GL Hazlo Tuyo - API REST Full-Stack",
+    "description": "Colección oficial Postman v2.1 para la API REST de GL Hazlo Tuyo (Node.js + Express + MySQL 8.4). Incluye variables {{baseUrl}}, {{token}} y {{codigoGuia}} con scripts automáticos para capturar el JWT al iniciar sesión o registrarse.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "codigoGuia", "value": "GL-A2B3C4", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Sistema",
+      "item": [
+        {
+          "name": "Healthcheck API + MySQL",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Autenticación",
+      "item": [
+        {
+          "name": "Registro de Cliente (guarda {{token}})",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.token) {",
+                  "  pm.collectionVariables.set('token', json.data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documento\": \"1020304050\",\n  \"nombres\": \"Laura\",\n  \"apellidos\": \"Martínez\",\n  \"telefono\": \"3001234567\",\n  \"correo\": \"laura@ejemplo.com\",\n  \"direccion\": \"Cra 15 # 85-20, Bogotá\",\n  \"password\": \"ClaveSegura2026!\",\n  \"acepta_novedades\": true\n}"
+            },
+            "url": "{{baseUrl}}/auth/registro"
+          }
+        },
+        {
+          "name": "Login (guarda {{token}})",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.token) {",
+                  "  pm.collectionVariables.set('token', json.data.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"admin@glhazlotuyo.com\",\n  \"password\": \"AdminGL2026!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Obtener Perfil Autenticado",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/perfil"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Clientes",
+      "item": [
+        {
+          "name": "Consultar Mi Perfil",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/clientes/perfil"
+          }
+        },
+        {
+          "name": "Actualizar Mi Perfil",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Laura Camila\",\n  \"apellidos\": \"Martínez\",\n  \"telefono\": \"3112223344\",\n  \"direccion\": \"Calle 93 # 12-40, Bogotá\",\n  \"acepta_novedades\": true\n}"
+            },
+            "url": "{{baseUrl}}/clientes/perfil"
+          }
+        },
+        {
+          "name": "Cambiar Contraseña",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password_actual\": \"ClaveSegura2026!\",\n  \"password_nueva\": \"NuevaClave2026!\"\n}"
+            },
+            "url": "{{baseUrl}}/clientes/password"
+          }
+        },
+        {
+          "name": "Listar Todos los Clientes (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/clientes"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Categorías",
+      "item": [
+        {
+          "name": "Listar Categorías",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/categorias" }
+        },
+        {
+          "name": "Obtener Categoría por Slug",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/categorias/masajeadores" }
+        },
+        {
+          "name": "Crear Categoría (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre_categoria\": \"Recuperación Deportiva\",\n  \"slug\": \"recuperacion-deportiva\",\n  \"descripcion\": \"Equipos de fisioterapia y movilidad muscular.\",\n  \"imagen\": \"/assets/cat-masajeadores.jpg\"\n}"
+            },
+            "url": "{{baseUrl}}/categorias"
+          }
+        },
+        {
+          "name": "Actualizar Categoría (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre_categoria\": \"Recuperación Deportiva Pro\",\n  \"descripcion\": \"Línea profesional de recuperación muscular.\"\n}"
+            },
+            "url": "{{baseUrl}}/categorias/5"
+          }
+        },
+        {
+          "name": "Eliminar Categoría (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/categorias/5"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Productos",
+      "item": [
+        {
+          "name": "Listar Todos los Productos",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/productos" }
+        },
+        {
+          "name": "Filtrar Productos Destacados",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/productos?destacado=true" }
+        },
+        {
+          "name": "Obtener Producto por Slug",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/productos/slug/ay1688" }
+        },
+        {
+          "name": "Obtener Producto por SKU",
+          "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/productos/sku/GL-PISTOLA-PRO" }
+        },
+        {
+          "name": "Crear Producto (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku_producto\": \"GL-COMPRESION-01\",\n  \"nombre_producto\": \"Botas de Compresión Neumática\",\n  \"slug\": \"botas-compresion-pro\",\n  \"descripcion\": \"Recuperación linfática y muscular avanzada.\",\n  \"precio\": 249900,\n  \"precio_anterior\": 320000,\n  \"imagen\": \"/assets/prod-pistola.jpg\",\n  \"destacado\": false,\n  \"variantes\": [\"Talla M\", \"Talla L\"],\n  \"stock\": 15,\n  \"id_categoria\": 1\n}"
+            },
+            "url": "{{baseUrl}}/productos"
+          }
+        },
+        {
+          "name": "Actualizar Producto por SKU (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"precio\": 239900,\n  \"stock\": 20,\n  \"destacado\": true\n}"
+            },
+            "url": "{{baseUrl}}/productos/GL-COMPRESION-01"
+          }
+        },
+        {
+          "name": "Eliminar Producto por SKU (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/productos/GL-COMPRESION-01"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Cupones",
+      "item": [
+        {
+          "name": "Listar Cupones Activos Vigentes",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/cupones/activos"
+          }
+        },
+        {
+          "name": "Validar Código de Cupón",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"CAMPANA12\",\n  \"subtotal\": 89900\n}"
+            },
+            "url": "{{baseUrl}}/cupones/validar"
+          }
+        },
+        {
+          "name": "Listar Todos los Cupones (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/cupones"
+          }
+        },
+        {
+          "name": "Crear Cupón de Campaña (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"CAMPANA12\",\n  \"descripcion\": \"Campaña especial fin de semana 12% OFF\",\n  \"porcentaje_descuento\": 12,\n  \"monto_minimo\": 60000,\n  \"solo_registrados\": false,\n  \"activo\": true,\n  \"usos_maximos\": 50\n}"
+            },
+            "url": "{{baseUrl}}/cupones"
+          }
+        },
+        {
+          "name": "Activar / Desactivar Cupón (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"activo\": false\n}"
+            },
+            "url": "{{baseUrl}}/cupones/1"
+          }
+        },
+        {
+          "name": "Eliminar Cupón (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/cupones/4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Pedidos y Rastreo",
+      "item": [
+        {
+          "name": "Crear Pedido como Invitado (guarda {{codigoGuia}})",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.codigo_guia) {",
+                  "  pm.collectionVariables.set('codigoGuia', json.data.codigo_guia);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"sku_producto\": \"GL-FACIAL-AY1688\",\n      \"cantidad\": 1,\n      \"variante\": \"Blanco Perla\"\n    }\n  ],\n  \"nombre_destinatario\": \"Carlos Ramírez\",\n  \"documento_destinatario\": \"1032456789\",\n  \"telefono_contacto\": \"3109876543\",\n  \"correo_contacto\": \"carlos@correo.com\",\n  \"direccion_envio\": \"Calle 100 # 19-61 Apto 402, Bogotá\"\n}"
+            },
+            "url": "{{baseUrl}}/pedidos"
+          }
+        },
+        {
+          "name": "Crear Pedido Autenticado (aplica 10% en 1.ª compra)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.codigo_guia) {",
+                  "  pm.collectionVariables.set('codigoGuia', json.data.codigo_guia);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"sku_producto\": \"GL-CUELLO-JT600\",\n      \"cantidad\": 1,\n      \"variante\": \"Gris Titanio\"\n    }\n  ],\n  \"telefono_contacto\": \"3001234567\",\n  \"direccion_envio\": \"Cra 15 # 85-20, Bogotá\"\n}"
+            },
+            "url": "{{baseUrl}}/pedidos"
+          }
+        },
+        {
+          "name": "Historial de Mis Pedidos (Cliente)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/pedidos/mis-pedidos"
+          }
+        },
+        {
+          "name": "Rastreo Público por Código de Guía",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/pedidos/rastreo/{{codigoGuia}}"
+          }
+        },
+        {
+          "name": "Detalle de Pedido por ID (Propietario o Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/pedidos/1"
+          }
+        },
+        {
+          "name": "Listar Todos los Pedidos (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/pedidos"
+          }
+        },
+        {
+          "name": "Actualizar Estado de Pedido (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"Enviado\"\n}"
+            },
+            "url": "{{baseUrl}}/pedidos/1/estado"
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Newsletter",
+      "item": [
+        {
+          "name": "Suscribir Correo (/newsletter/suscribir)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"cliente@ejemplo.com\"\n}"
+            },
+            "url": "{{baseUrl}}/newsletter/suscribir"
+          }
+        },
+        {
+          "name": "Desuscribir Correo (/newsletter/desuscribir)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"cliente@ejemplo.com\"\n}"
+            },
+            "url": "{{baseUrl}}/newsletter/desuscribir"
+          }
+        },
+        {
+          "name": "Listar Suscriptores (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/newsletter"
+          }
+        }
+      ]
+    }
+  ]
+}

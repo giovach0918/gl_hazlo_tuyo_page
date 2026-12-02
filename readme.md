@@ -16,7 +16,7 @@ Evolucionada a una arquitectura **Monorepo Full-Stack** que conecta una **SPA en
   * **Cupones Promocionales por Campaña:** Validación en tiempo real en servidor sin acumulación de descuentos y con control de vigencia, monto mínimo y límite de usos.
 * 🏦 **Integridad Transaccional SQL (`SELECT ... FOR UPDATE`):** Precios, subtotales, descuentos y validación/descuento de inventario ejecutados 100 % en el servidor dentro de transacciones ACID con generación única de guía (`GL-XXXXXX`).
 * 🚚 **Rastreo Público en Tiempo Real (`/soporte-rastreo`):** Consulta logística por `codigo_guia` con línea de tiempo real protegiendo datos sensibles (PII) del comprador.
-* 📘 **Documentación API Interactiva:** Swagger OpenAPI 3.0 en `/api-docs`, guía detallada en `backend/docs/API_DOCUMENTATION.md` y colección ejecutable en `backend/docs/pruebas_api.http`.
+* 📘 **Documentación API Interactiva (Paridad 100 %):** Swagger OpenAPI 3.0 en `/api-docs` (`/api-docs.json`), colección Postman lista para importar en `backend/docs/postman_collection.json`, guía detallada en `backend/docs/API_DOCUMENTATION.md` y pruebas HTTP en `backend/docs/pruebas_api.http`.
 
 ---
 
@@ -29,7 +29,7 @@ Evolucionada a una arquitectura **Monorepo Full-Stack** que conecta una **SPA en
 | **Backend API REST** | Node.js · Express 4 · `mysql2/promise` · `helmet` · `cors` · `dotenv` |
 | **Seguridad** | `bcryptjs` (salt rounds ≥ 10) · `jsonwebtoken` (JWT) · Control de roles (`cliente` / `admin`) |
 | **Base de Datos** | MySQL 8.4 (`InnoDB`, `utf8mb4_0900_ai_ci`) — esquema `gl_hazlo_tuyo` |
-| **Documentación API** | `swagger-jsdoc` · `swagger-ui-express` (`/api-docs`) · Markdown + `.http` |
+| **Documentación API** | `swagger-jsdoc` · `swagger-ui-express` (`/api-docs`) · Postman v2.1 · Markdown + `.http` |
 
 ---
 
@@ -37,7 +37,8 @@ Evolucionada a una arquitectura **Monorepo Full-Stack** que conecta una **SPA en
 
 ```text
 gl_hazlo_tuyo_page/
-├── database/                              # Scripts SQL versionados (MySQL 8.4)
+├── database/                              # Scripts SQL idempotentes y versionados (MySQL 8.4)
+│   ├── 00_schema_base_gl_hazlo_tuyo.sql   # Crea BD `gl_hazlo_tuyo` y las 5 tablas base desde cero
 │   ├── 01_migracion_gl_hazlo_tuyo.sql     # Evolución de tablas, FKs, CHECKs e índices
 │   └── 02_seed_gl_hazlo_tuyo.sql          # Seed idempotente: 4 categorías, 12 productos, cupones y admin
 │
@@ -47,6 +48,7 @@ gl_hazlo_tuyo_page/
 │   ├── server.js                          # Punto de arranque HTTP (:3000)
 │   ├── docs/
 │   │   ├── API_DOCUMENTATION.md           # Referencia completa de endpoints y contratos JSON
+│   │   ├── postman_collection.json        # Colección Postman v2.1 ({{baseUrl}}, {{token}}, ejemplos JSON)
 │   │   └── pruebas_api.http               # Casos de prueba HTTP listos para ejecutar
 │   └── src/
 │       ├── app.js                         # Middlewares globales, rutas /api y Swagger /api-docs
@@ -81,7 +83,7 @@ gl_hazlo_tuyo_page/
 
 ### Prerrequisitos
 * **Node.js** v18+ (recomendado v20+) y `npm`
-* **MySQL Server** 8.0 / 8.4 con la base de datos `gl_hazlo_tuyo` creada
+* **MySQL Server** 8.0 / 8.4 activo localmente (el esquema `gl_hazlo_tuyo` se crea automáticamente desde cero en el paso 2)
 
 ### 1. Clonar el repositorio
 ```bash
@@ -89,10 +91,16 @@ git clone https://github.com/giovach0918/gl_hazlo_tuyo_page.git
 cd gl_hazlo_tuyo_page
 ```
 
-### 2. Preparar la Base de Datos MySQL (`database/`)
-Ejecuta en orden sobre tu instancia local de MySQL (`gl_hazlo_tuyo`):
+### 2. Preparar la Base de Datos MySQL desde Cero (`database/`)
+Ejecuta en orden sobre tu instancia local de MySQL (compatible con una máquina limpia o con una instancia existente gracias a sentencias idempotentes):
 ```bash
+# 2.1 Crear la BD `gl_hazlo_tuyo` y las 5 tablas base iniciales (clean clone)
+mysql -u root -p < database/00_schema_base_gl_hazlo_tuyo.sql
+
+# 2.2 Aplicar evolución de esquema, claves foráneas, restricciones CHECK e índices
 mysql -u root -p gl_hazlo_tuyo < database/01_migracion_gl_hazlo_tuyo.sql
+
+# 2.3 Cargar catálogo inicial (4 categorías, 12 productos, cupones de campaña y usuario admin)
 mysql -u root -p gl_hazlo_tuyo < database/02_seed_gl_hazlo_tuyo.sql
 ```
 
@@ -105,7 +113,8 @@ npm install
 npm run dev
 ```
 * **Healthcheck:** `http://localhost:3000/api/health`
-* **Swagger UI interactivo:** `http://localhost:3000/api-docs`
+* **Swagger UI interactivo:** `http://localhost:3000/api-docs` (`http://localhost:3000/api-docs.json`)
+* **Colección Postman v2.1:** importa `backend/docs/postman_collection.json` en Postman (`{{baseUrl}}`, `{{token}}`, `{{codigoGuia}}`)
 
 ### 4. Configurar e iniciar el Frontend (`frontend/` en `:5173`)
 En una segunda terminal:
@@ -123,16 +132,16 @@ npm run dev
 
 | Recurso | Rutas Principales | Acceso |
 | :--- | :--- | :--- |
-| **Salud y Docs** | `GET /api/health` · `GET /api-docs` | Público |
+| **Salud y Docs** | `GET /api/health` · `GET /api-docs` · `GET /api-docs.json` | Público |
 | **Autenticación** | `POST /api/auth/registro` · `POST /api/auth/login` · `GET /api/auth/perfil` | Público / JWT |
-| **Clientes** | `GET/PUT /api/clientes/perfil` · `PUT /api/clientes/password` | JWT (`cliente` / `admin`) |
-| **Categorías** | `GET /api/categorias` · `GET /api/categorias/:identificador` · CRUD `/api/categorias` | Público / `admin` |
-| **Productos** | `GET /api/productos` · `GET /api/productos/slug/:slug` · `GET /api/productos/sku/:sku` · CRUD | Público / `admin` |
-| **Cupones** | `GET /api/cupones/activos` · `POST /api/cupones/validar` · CRUD `/api/cupones` | `optionalAuth` / `admin` |
-| **Pedidos** | `POST /api/pedidos` · `GET /api/pedidos/mis-pedidos` · `GET /api/pedidos/rastreo/:codigoGuia` | `optionalAuth` / JWT / Público |
-| **Newsletter** | `POST /api/newsletter/suscribir` | Público |
+| **Clientes** | `GET/PUT /api/clientes/perfil` · `PUT /api/clientes/password` · `GET /api/clientes/mis-pedidos` · `GET /api/clientes` | JWT / `admin` |
+| **Categorías** | `GET /api/categorias` · `GET /api/categorias/:identificador` · `POST/PUT/DELETE /api/categorias` | Público / `admin` |
+| **Productos** | `GET /api/productos` · `GET /api/productos/slug/:slug` · `GET /api/productos/sku/:sku` · `POST/PUT/DELETE /api/productos` | Público / `admin` |
+| **Cupones** | `GET /api/cupones/activos` · `POST /api/cupones/validar` · `GET/POST/PUT/DELETE /api/cupones` | `optionalAuth` / `admin` |
+| **Pedidos** | `POST /api/pedidos` · `GET /api/pedidos/mis-pedidos` · `GET /api/pedidos/:id` · `GET /api/pedidos/rastreo/:codigoGuia` · `GET/PATCH /api/pedidos` | `optionalAuth` / JWT / Público / `admin` |
+| **Newsletter** | `POST /api/newsletter/suscribir` · `POST /api/newsletter/desuscribir` · `GET /api/newsletter` | Público / `admin` |
 
-Consulta el detalle completo de parámetros, encabezados y respuestas JSON en [backend/docs/API_DOCUMENTATION.md](backend/docs/API_DOCUMENTATION.md).
+Consulta el detalle completo de parámetros, encabezados y respuestas JSON en [backend/docs/API_DOCUMENTATION.md](backend/docs/API_DOCUMENTATION.md) o importa directamente [backend/docs/postman_collection.json](backend/docs/postman_collection.json).
 
 ---
 
