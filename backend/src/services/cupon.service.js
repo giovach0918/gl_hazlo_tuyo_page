@@ -9,6 +9,21 @@ function round2(value) {
   return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 }
 
+function serializePublicCupon(row) {
+  if (!row) return null;
+  return {
+    id_cupon: Number(row.id_cupon),
+    codigo: row.codigo,
+    descripcion: row.descripcion ?? null,
+    porcentaje_descuento: Number(row.porcentaje_descuento),
+    monto_minimo: Number(row.monto_minimo),
+    solo_registrados: Boolean(row.solo_registrados),
+    activo: Boolean(row.activo),
+    fecha_inicio: row.fecha_inicio,
+    fecha_fin: row.fecha_fin ?? null,
+  };
+}
+
 function serializeCupon(row) {
   if (!row) return null;
   return {
@@ -87,7 +102,14 @@ function assertCuponElegible(cupon, { isAuthenticated, subtotal = null } = {}) {
 const cuponService = {
   WELCOME_DISCOUNT_PERCENT,
   serializeCupon,
+  serializePublicCupon,
   assertCuponElegible,
+
+  async listActive(user = null) {
+    const includeSoloRegistrados = Boolean(user && user.id_cliente);
+    const rows = await cuponModel.findActiveVigentes({ includeSoloRegistrados });
+    return rows.map(serializePublicCupon);
+  },
 
   async validateCoupon(payload = {}, user = null) {
     const codigo = String(payload.codigo || '').trim().toUpperCase();
@@ -155,7 +177,7 @@ const cuponService = {
 
     return {
       valido: true,
-      cupon,
+      cupon: serializePublicCupon(cupon),
       descuento_bienvenida_disponible: descuentoBienvenidaDisponible,
       tipo_descuento_aplicable: tipoDescuentoEfectivo,
       porcentaje_aplicable: porcentajeEfectivo,

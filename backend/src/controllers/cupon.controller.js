@@ -2,6 +2,19 @@ const cuponService = require('../services/cupon.service');
 const { sendSuccess } = require('../utils/apiResponse');
 
 const cuponController = {
+  async listActive(req, res, next) {
+    try {
+      const cupones = await cuponService.listActive(req.user || null);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Cupones activos obtenidos exitosamente.',
+        data: cupones,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
   async validate(req, res, next) {
     try {
       const result = await cuponService.validateCoupon(req.body, req.user || null);

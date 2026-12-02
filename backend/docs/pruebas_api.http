@@ -19,11 +19,15 @@ Accept: application/json
 GET {{baseUrl}}/productos?destacado=true
 Accept: application/json
 
-### 5. Detalle de Producto por Slug o SKU
-GET {{baseUrl}}/productos/ay1688
+### 5. Detalle de Producto estrictamente por SKU
+GET {{baseUrl}}/productos/sku/GL-FACIAL-AY1688
 Accept: application/json
 
-### 6. Login Administrador (Seed QA)
+### 6. Detalle de Producto estrictamente por Slug
+GET {{baseUrl}}/productos/slug/ay1688
+Accept: application/json
+
+### 7. Login Administrador (Seed QA)
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -32,8 +36,8 @@ Content-Type: application/json
   "password": "AdminGL2026!"
 }
 
-### 7. Registro de Nuevo Cliente (10% bienvenida habilitado)
-POST {{baseUrl}}/auth/register
+### 8. Registro Oficial de Nuevo Cliente (10% bienvenida habilitado)
+POST {{baseUrl}}/auth/registro
 Content-Type: application/json
 
 {
@@ -47,11 +51,20 @@ Content-Type: application/json
   "acepta_novedades": true
 }
 
-### 8. Perfil del Cliente Autenticado
-GET {{baseUrl}}/auth/me
+### 9. Perfil Oficial del Cliente Autenticado
+GET {{baseUrl}}/auth/perfil
 Authorization: Bearer {{clientToken}}
 
-### 9. Validar Cupón Público como Invitado (INVITADO8 -> 8%)
+### 10. Listar Cupones Activos como Invitado (solo públicos: solo_registrados = false, sin usos_*)
+GET {{baseUrl}}/cupones/activos
+Accept: application/json
+
+### 11. Listar Cupones Activos como Cliente Autenticado (públicos + exclusivos VIP15, sin usos_*)
+GET {{baseUrl}}/cupones/activos
+Authorization: Bearer {{clientToken}}
+Accept: application/json
+
+### 12. Validar Cupón Público como Invitado (INVITADO8 -> 8%)
 POST {{baseUrl}}/cupones/validar
 Content-Type: application/json
 
@@ -60,7 +73,7 @@ Content-Type: application/json
   "subtotal": 89900
 }
 
-### 10. Validar Cupón Exclusivo como Invitado (VIP15 -> Debe responder 403)
+### 13. Validar Cupón Exclusivo como Invitado (VIP15 -> Debe responder 403)
 POST {{baseUrl}}/cupones/validar
 Content-Type: application/json
 
@@ -69,7 +82,7 @@ Content-Type: application/json
   "subtotal": 89900
 }
 
-### 11. Checkout como Invitado con Cupón Público (INVITADO8) y Precio Manipulado Ignorado
+### 14. Checkout como Invitado con Cupón Público (INVITADO8) y Precio Manipulado Ignorado
 POST {{baseUrl}}/pedidos
 Content-Type: application/json
 
@@ -91,7 +104,7 @@ Content-Type: application/json
   "total": 100
 }
 
-### 12. Checkout 1.ª Compra Cliente Registrado SIN Cupón (10% Bienvenida Automático)
+### 15. Checkout 1.ª Compra Cliente Registrado SIN Cupón (10% Bienvenida Automático)
 POST {{baseUrl}}/pedidos
 Authorization: Bearer {{clientToken}}
 Content-Type: application/json
@@ -106,11 +119,11 @@ Content-Type: application/json
   ]
 }
 
-### 13. Rastreo Público por Código de Guía
+### 16. Rastreo Público por Código de Guía
 GET {{baseUrl}}/pedidos/rastreo/{{codigoGuia}}
 Accept: application/json
 
-### 14. Suscribir Correo al Newsletter
+### 17. Suscribir Correo al Newsletter
 POST {{baseUrl}}/newsletter/suscribir
 Content-Type: application/json
 
@@ -118,6 +131,6 @@ Content-Type: application/json
   "correo": "novedades.qa@glhazlotuyo.com"
 }
 
-### 15. Listar Todos los Pedidos (Solo Admin)
+### 18. Listar Todos los Pedidos (Solo Admin)
 GET {{baseUrl}}/pedidos
 Authorization: Bearer {{adminToken}}

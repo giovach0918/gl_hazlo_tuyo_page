@@ -85,6 +85,34 @@ const productoService = {
     return rows.map(serializeProducto);
   },
 
+  async getBySku(skuParam) {
+    const sku = String(skuParam || '').trim().toUpperCase();
+    if (!sku) {
+      throw new AppError('El SKU del producto es obligatorio.', 400);
+    }
+
+    const row = await productoModel.findBySku(sku);
+    if (!row) {
+      throw new AppError(`Producto con SKU "${sku}" no encontrado.`, 404);
+    }
+
+    return serializeProducto(row);
+  },
+
+  async getBySlug(slugParam) {
+    const slug = String(slugParam || '').trim().toLowerCase();
+    if (!slug) {
+      throw new AppError('El slug del producto es obligatorio.', 400);
+    }
+
+    const row = await productoModel.findBySlug(slug);
+    if (!row) {
+      throw new AppError(`Producto con slug "${slug}" no encontrado.`, 404);
+    }
+
+    return serializeProducto(row);
+  },
+
   async getByIdentifier(identificador) {
     const raw = String(identificador || '').trim();
     if (!raw) {

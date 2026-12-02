@@ -25,6 +25,39 @@ const cuponModel = {
     return rows;
   },
 
+  async findActiveVigentes({ includeSoloRegistrados = false } = {}, executor = pool) {
+    const conditions = [
+      'activo = ?',
+      'fecha_inicio <= CURRENT_TIMESTAMP',
+      '(fecha_fin IS NULL OR fecha_fin >= CURRENT_TIMESTAMP)',
+      '(usos_maximos IS NULL OR usos_actuales < usos_maximos)',
+    ];
+    const params = [1];
+
+    if (!includeSoloRegistrados) {
+      conditions.push('solo_registrados = ?');
+      params.push(0);
+    }
+
+    const [rows] = await executor.query(
+      `SELECT
+         id_cupon,
+         codigo,
+         descripcion,
+         porcentaje_descuento,
+         monto_minimo,
+         solo_registrados,
+         activo,
+         fecha_inicio,
+         fecha_fin
+       FROM cupon
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY porcentaje_descuento DESC, id_cupon ASC`,
+      params
+    );
+    return rows;
+  },
+
   async findById(idCupon, executor = pool) {
     const [rows] = await executor.query(
       `SELECT ${CUPON_COLUMNS}

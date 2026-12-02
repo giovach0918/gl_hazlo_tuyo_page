@@ -28,6 +28,7 @@ Todos los endpoints devuelven un objeto JSON uniforme y convierten todos los cam
   ```
 - **Garantías de seguridad:**
   - Ningún endpoint devuelve jamás `password_hash`.
+  - Los endpoints públicos de cupones (`/api/cupones/activos` y `/api/cupones/validar`) jamás exponen `usos_actuales` ni `usos_maximos`.
   - Cuando `NODE_ENV=production`, jamás se exponen trazas de pila (`stack`) ni errores internos SQL.
   - Precios, subtotales, stock, `codigo_guia` y descuentos se calculan **100 % en el servidor** dentro de transacciones SQL con `SELECT ... FOR UPDATE`.
 
@@ -43,9 +44,9 @@ Todos los endpoints devuelven un objeto JSON uniforme y convierten todos los cam
 ### Autenticación (`/api/auth`)
 | Método | Ruta | Auth | Descripción |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/register` | Público | Registra un cliente (`rol = 'cliente'`, `descuento_bienvenida_usado = false`) y devuelve `{ token, cliente }`. |
+| `POST` | `/api/auth/registro` | Público | Ruta oficial de registro (`rol = 'cliente'`, `descuento_bienvenida_usado = false`) y devuelve `{ token, cliente }`. *(Alias temporal: `POST /api/auth/register`)* |
 | `POST` | `/api/auth/login` | Público | Autentica con `{ correo, password }` y devuelve `{ token, cliente }`. |
-| `GET` | `/api/auth/me` | `Bearer JWT` | Obtiene el perfil actualizado del usuario autenticado (incluyendo `descuento_bienvenida_usado: true/false`). |
+| `GET` | `/api/auth/perfil` | `Bearer JWT` | Ruta oficial que obtiene el perfil actualizado del usuario autenticado (incluyendo `descuento_bienvenida_usado: true/false`). *(Alias temporal: `GET /api/auth/me`)* |
 
 ### Clientes (`/api/clientes`)
 | Método | Ruta | Auth | Descripción |
@@ -69,7 +70,9 @@ Todos los endpoints devuelven un objeto JSON uniforme y convierten todos los cam
 | Método | Ruta | Auth | Descripción |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/productos` | Público | Lista productos. Filtros query opcionales: `?categoria=masajeadores`, `?destacado=true`, `?busqueda=termo`. |
-| `GET` | `/api/productos/:identificador` | Público | Obtiene un producto por `sku_producto` (`GL-FACIAL-AY1688`) o `slug` (`ay1688`). |
+| `GET` | `/api/productos/sku/:sku` | Público | Obtiene un producto consultando estrictamente por `sku_producto` (ej. `GL-FACIAL-AY1688`). Responde `404` JSON si no existe. |
+| `GET` | `/api/productos/slug/:slug` | Público | Obtiene un producto consultando estrictamente por `slug` (ej. `ay1688`). Responde `404` JSON si no existe. |
+| `GET` | `/api/productos/:identificador` | Público | Ruta comodín compatible que resuelve por `sku_producto` o `slug`. |
 | `POST` | `/api/productos` | `Admin JWT` | Crea un nuevo producto. |
 | `PUT` | `/api/productos/:sku` | `Admin JWT` | Actualiza un producto por `sku_producto`. |
 | `DELETE` | `/api/productos/:sku` | `Admin JWT` | Elimina un producto no referenciado en pedidos (`409` si tiene ventas históricas). |
@@ -77,8 +80,9 @@ Todos los endpoints devuelven un objeto JSON uniforme y convierten todos los cam
 ### Cupones (`/api/cupones`)
 | Método | Ruta | Auth | Descripción |
 | :--- | :--- | :--- | :--- |
+| `GET` | `/api/cupones/activos` | Opcional (`Bearer`) | Lista cupones activos vigentes sin exponer `usos_actuales` ni `usos_maximos`. Invitado: solo `solo_registrados = false`; Autenticado: todos los vigentes. |
 | `POST` | `/api/cupones/validar` | Opcional (`Bearer`) | Valida vigencia, usos, monto mínimo y restricción `solo_registrados`. Informa qué descuento ganará en checkout. |
-| `GET` | `/api/cupones` | `Admin JWT` | Lista todos los cupones configurados. |
+| `GET` | `/api/cupones` | `Admin JWT` | Lista todos los cupones configurados (incluye métricas de usos para administración). |
 | `POST` | `/api/cupones` | `Admin JWT` | Crea un cupón de descuento. |
 | `PUT` | `/api/cupones/:id` | `Admin JWT` | Actualiza un cupón existente. |
 | `DELETE` | `/api/cupones/:id` | `Admin JWT` | Elimina un cupón. |

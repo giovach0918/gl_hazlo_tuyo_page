@@ -15,6 +15,32 @@ const productoController = {
     }
   },
 
+  async getBySku(req, res, next) {
+    try {
+      const producto = await productoService.getBySku(req.params.sku);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Producto obtenido por SKU exitosamente.',
+        data: producto,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async getBySlug(req, res, next) {
+    try {
+      const producto = await productoService.getBySlug(req.params.slug);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Producto obtenido por slug exitosamente.',
+        data: producto,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
   async getOne(req, res, next) {
     try {
       const producto = await productoService.getByIdentifier(req.params.identificador);

@@ -6,6 +6,7 @@ const requireRole = require('../middlewares/role.middleware');
 
 const router = express.Router();
 
+router.get('/activos', optionalAuthMiddleware, cuponController.listActive);
 router.post('/validar', optionalAuthMiddleware, cuponController.validate);
 router.get('/', authMiddleware, requireRole('admin'), cuponController.listAll);
 router.post('/', authMiddleware, requireRole('admin'), cuponController.create);

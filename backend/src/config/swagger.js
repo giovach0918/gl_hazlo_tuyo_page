@@ -136,10 +136,10 @@ const swaggerDefinition = {
         responses: { 200: { description: 'Servidor y base de datos operativos' } },
       },
     },
-    '/api/auth/register': {
+    '/api/auth/registro': {
       post: {
         tags: ['Autenticación'],
-        summary: 'Registro de nuevo cliente (habilita 10 % en primera compra)',
+        summary: 'Registro de nuevo cliente (habilita 10 % en primera compra). Alias temporal: /api/auth/register',
         requestBody: {
           required: true,
           content: {
@@ -193,10 +193,10 @@ const swaggerDefinition = {
         },
       },
     },
-    '/api/auth/me': {
+    '/api/auth/perfil': {
       get: {
         tags: ['Autenticación'],
-        summary: 'Obtiene el perfil actualizado del usuario autenticado',
+        summary: 'Obtiene el perfil actualizado del usuario autenticado + descuento_bienvenida_usado. Alias temporal: /api/auth/me',
         security: [{ bearerAuth: [] }],
         responses: { 200: { description: 'Perfil actual' }, 401: { description: 'No autenticado' } },
       },
@@ -310,12 +310,36 @@ const swaggerDefinition = {
         responses: { 201: { description: 'Producto creado' } },
       },
     },
+    '/api/productos/sku/{sku}': {
+      get: {
+        tags: ['Productos'],
+        summary: 'Obtener detalle de producto estrictamente por sku_producto',
+        parameters: [{ name: 'sku', in: 'path', required: true, schema: { type: 'string', example: 'GL-FACIAL-AY1688' } }],
+        responses: { 200: { description: 'Producto encontrado' }, 404: { description: 'SKU no encontrado' } },
+      },
+    },
+    '/api/productos/slug/{slug}': {
+      get: {
+        tags: ['Productos'],
+        summary: 'Obtener detalle de producto estrictamente por slug',
+        parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string', example: 'ay1688' } }],
+        responses: { 200: { description: 'Producto encontrado' }, 404: { description: 'Slug no encontrado' } },
+      },
+    },
     '/api/productos/{identificador}': {
       get: {
         tags: ['Productos'],
-        summary: 'Obtener detalle de producto por SKU o slug',
+        summary: 'Obtener detalle de producto por SKU o slug (comodín compatible)',
         parameters: [{ name: 'identificador', in: 'path', required: true, schema: { type: 'string' } }],
         responses: { 200: { description: 'Producto encontrado' }, 404: { description: 'No encontrado' } },
+      },
+    },
+    '/api/cupones/activos': {
+      get: {
+        tags: ['Cupones'],
+        summary: 'Listar cupones activos vigentes (Invitado: solo públicos; Autenticado: todos). Sin exponer usos.',
+        security: [{ bearerAuth: [] }, {}],
+        responses: { 200: { description: 'Listado público de cupones vigentes' } },
       },
     },
     '/api/cupones/validar': {
