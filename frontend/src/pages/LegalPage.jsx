@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
-import { useLocation, Link } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useLocation, useSearchParams, Link } from 'react-router-dom';
+import { orderService } from '../services/orderService';
+import { formatCurrency } from '../utils/formatCurrency';
 
 export default function LegalPage({ title, content }) {
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const path = location.pathname.toLowerCase().replace(/\/$/, '');
 
   // Detectar la vista legal activa según la URL o el título recibido
@@ -26,50 +29,61 @@ export default function LegalPage({ title, content }) {
     path.includes('privacidad') ||
     title?.toLowerCase().includes('privacidad');
 
-  // Estado del simulador de rastreo
-  const [trackingNumber, setTrackingNumber] = useState('');
+  // Estado del rastreador real conectado a GET /api/pedidos/rastreo/:codigoGuia
+  const guiaParam = searchParams.get('guia') || '';
+  const [trackingNumber, setTrackingNumber] = useState(guiaParam);
   const [isSearching, setIsSearching] = useState(false);
+  const [trackingError, setTrackingError] = useState('');
   const [trackingResult, setTrackingResult] = useState(null);
+
+  const fetchTracking = useCallback(async (rawCode) => {
+    const cleanCode = String(rawCode || '').trim().toUpperCase();
+    if (!cleanCode) return;
+
+    setIsSearching(true);
+    setTrackingError('');
+    setTrackingResult(null);
+
+    try {
+      const data = await orderService.trackOrder(cleanCode);
+      setTrackingResult(data);
+    } catch (err) {
+      setTrackingError(
+        err?.message || `No se encontró ningún pedido con la guía ${cleanCode}.`
+      );
+    } finally {
+      setIsSearching(false);
+    }
+  }, []);
+
+  // Soportar ?guia=GL-XXXXXX directo por URL
+  useEffect(() => {
+    if (!isTracking || !guiaParam.trim()) return;
+    setTrackingNumber(guiaParam.trim().toUpperCase());
+    fetchTracking(guiaParam);
+  }, [isTracking, guiaParam, fetchTracking]);
 
   const handleTrackSubmit = (e) => {
     e.preventDefault();
-    if (!trackingNumber.trim()) return;
+    const cleanCode = trackingNumber.trim().toUpperCase();
+    if (!cleanCode) return;
+    setSearchParams({ guia: cleanCode });
+    fetchTracking(cleanCode);
+  };
 
-    setIsSearching(true);
-    setTrackingResult(null);
-
-    // Simular búsqueda realista de 1.2 segundos
-    setTimeout(() => {
-      setIsSearching(false);
-      setTrackingResult({
-        orderId: trackingNumber.trim().toUpperCase(),
-        status: 'En Camino (Despachado)',
-        courier: 'Coordinadora / Servientrega',
-        location: 'Centro Logístico Principal - Bogotá D.C.',
-        estimatedDelivery: '24 a 48 Horas Hábiles',
-        history: [
-          {
-            title: 'Orden Confirmada y Facturada',
-            location: 'Bodega GL Hazlo Tuyo',
-            time: 'Ayer, 09:30 AM',
-            done: true,
-          },
-          {
-            title: 'En Camino (Despachado)',
-            location: 'Centro Logístico Coordinadora / Servientrega',
-            time: 'Hoy, 06:15 AM',
-            done: true,
-            current: true,
-          },
-          {
-            title: 'Entregado al Cliente',
-            location: 'Dirección de destino',
-            time: 'Pendiente de entrega',
-            done: false,
-          },
-        ],
+  const formatDate = (dateStr) => {
+    if (!dateStr) return '—';
+    try {
+      return new Date(dateStr).toLocaleString('es-CO', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
       });
-    }, 1200);
+    } catch {
+      return String(dateStr);
+    }
   };
 
   return (
@@ -177,16 +191,27 @@ export default function LegalPage({ title, content }) {
                     <div className="w-12 h-12 border-4 border-marca-primario border-t-transparent rounded-full animate-spin"></div>
                     <div>
                       <p className="text-lg font-bold text-marca-negro">
-                        Consultando con la transportadora...
+                        Consultando tu guía en el sistema...
                       </p>
                       <p className="text-sm text-marca-gris mt-1">
-                        Verificando el estado de la guía en el sistema nacional.
+                        Verificando el estado real del pedido.
                       </p>
                     </div>
                   </div>
                 )}
 
-                {/* Tarjeta de Resultado */}
+                {/* Error / Guía no encontrada */}
+                {trackingError && !isSearching && (
+                  <div
+                    role="alert"
+                    className="mt-8 p-6 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-left space-y-1"
+                  >
+                    <p className="font-bold text-sm sm:text-base">No se pudo localizar tu pedido</p>
+                    <p className="text-xs sm:text-sm">{trackingError}</p>
+                  </div>
+                )}
+
+                {/* Tarjeta de Resultado Real */}
                 {trackingResult && !isSearching && (
                   <div className="mt-8 bg-white rounded-3xl border border-zinc-200 shadow-xl overflow-hidden transition-all duration-300">
                     {/* Encabezado del Estado */}
@@ -195,11 +220,11 @@ export default function LegalPage({ title, content }) {
                         <span className="inline-block bg-white/20 text-white text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full mb-2 backdrop-blur-sm">
                           Guía Oficial Registrada
                         </span>
-                        <h3 className="text-2xl font-black tracking-tight">
-                          Pedido #{trackingResult.orderId}
+                        <h3 className="text-2xl font-black tracking-tight font-mono">
+                          {trackingResult.codigo_guia}
                         </h3>
                         <p className="text-xs text-white/80 mt-1">
-                          Servicio con Pago Contra Entrega activo
+                          Destinatario: {trackingResult.destinatario || 'Cliente GL'}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 bg-emerald-500/20 border border-emerald-400/40 px-4 py-2 rounded-xl backdrop-blur-md w-fit">
@@ -208,7 +233,7 @@ export default function LegalPage({ title, content }) {
                           <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
                         </span>
                         <span className="text-sm font-black tracking-wide uppercase text-white">
-                          Estado: {trackingResult.status}
+                          Estado: {trackingResult.estado}
                         </span>
                       </div>
                     </div>
@@ -235,116 +260,121 @@ export default function LegalPage({ title, content }) {
                             <circle cx="5.5" cy="18.5" r="2.5" />
                             <circle cx="18.5" cy="18.5" r="2.5" />
                           </svg>
-                          {trackingResult.courier}
+                          {trackingResult.transportadora || 'Coordinadora / Servientrega'}
                         </span>
                       </div>
 
                       <div className="flex flex-col gap-1">
                         <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-                          Última Ubicación
+                          Fecha de Orden
                         </span>
-                        <span className="text-sm sm:text-base font-bold text-zinc-900 flex items-center gap-2">
-                          <svg
-                            aria-hidden="true"
-                            width="20"
-                            height="20"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            className="text-marca-primario shrink-0"
-                          >
-                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                            <circle cx="12" cy="10" r="3" />
-                          </svg>
-                          {trackingResult.location}
+                        <span className="text-sm sm:text-base font-bold text-zinc-900">
+                          {formatDate(trackingResult.fecha_orden)}
                         </span>
                       </div>
 
                       <div className="flex flex-col gap-1">
                         <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-                          Entrega Estimada
+                          Total Pedido
                         </span>
-                        <span className="text-sm sm:text-base font-bold text-marca-primario flex items-center gap-2">
-                          <svg
-                            aria-hidden="true"
-                            width="20"
-                            height="20"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            className="shrink-0"
-                          >
-                            <circle cx="12" cy="12" r="10" />
-                            <polyline points="12 6 12 12 16 14" />
-                          </svg>
-                          {trackingResult.estimatedDelivery}
+                        <span className="text-sm sm:text-base font-black text-marca-primario">
+                          {formatCurrency(trackingResult.total)}
                         </span>
                       </div>
                     </div>
 
-                    {/* Línea de Tiempo Visual: 1. Confirmado -> 2. En Tránsito -> 3. Entregado */}
-                    <div className="p-6 sm:p-8 text-left">
-                      <h4 className="text-sm font-bold text-zinc-700 uppercase tracking-wider mb-6">
-                        Línea de Tiempo del Envío
-                      </h4>
+                    {/* Línea de Tiempo Real devuelta por GET /api/pedidos/rastreo/:codigoGuia */}
+                    <div className="p-6 sm:p-8 text-left space-y-6">
+                      <div>
+                        <h4 className="text-sm font-bold text-zinc-700 uppercase tracking-wider mb-6">
+                          Línea de Tiempo del Envío
+                        </h4>
 
-                      <div className="relative border-l-2 border-marca-primario/30 ml-4 space-y-8">
-                        {/* 1. Confirmado */}
-                        <div className="pl-6 relative">
-                          <span className="absolute -left-[11px] top-0.5 bg-emerald-500 rounded-full h-5 w-5 border-2 border-white shadow-sm flex items-center justify-center text-white">
-                            <svg
-                              className="w-3 h-3"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="3.5"
-                            >
-                              <polyline points="20 6 9 17 4 12" />
-                            </svg>
-                          </span>
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                            <h5 className="text-sm font-bold text-zinc-900">1. Confirmado</h5>
-                            <span className="text-xs text-zinc-400">Bodega GL Hazlo Tuyo</span>
-                          </div>
-                          <p className="text-xs text-zinc-500 mt-0.5">
-                            Pedido preparado, embalado y entregado a la transportadora.
-                          </p>
-                        </div>
+                        <ol className="relative border-l-2 border-marca-primario/30 ml-4 space-y-7">
+                          {(trackingResult.historial || []).map((step, idx) => (
+                            <li key={`${step.estado}-${idx}`} className="pl-6 relative">
+                              <span
+                                className={`absolute -left-[11px] top-0.5 rounded-full h-5 w-5 border-2 border-white shadow-sm flex items-center justify-center text-white ${
+                                  step.actual
+                                    ? 'bg-marca-primario animate-pulse'
+                                    : step.completado
+                                    ? 'bg-emerald-500'
+                                    : 'bg-zinc-300'
+                                }`}
+                              >
+                                {step.completado && !step.actual ? (
+                                  <svg
+                                    aria-hidden="true"
+                                    className="w-3 h-3"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="3.5"
+                                  >
+                                    <polyline points="20 6 9 17 4 12" />
+                                  </svg>
+                                ) : (
+                                  <span className="h-2 w-2 rounded-full bg-white" />
+                                )}
+                              </span>
 
-                        {/* 2. En Tránsito (Paso actual) */}
-                        <div className="pl-6 relative">
-                          <span className="absolute -left-[11px] top-0.5 bg-marca-primario rounded-full h-5 w-5 border-2 border-white shadow-sm flex items-center justify-center text-white animate-pulse">
-                            <span className="h-2 w-2 rounded-full bg-white"></span>
-                          </span>
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                            <h5 className="text-sm font-bold text-marca-primario">
-                              2. En Tránsito (Despachado)
-                            </h5>
-                            <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                              En Movimiento
-                            </span>
-                          </div>
-                          <p className="text-xs text-zinc-600 mt-0.5">
-                            El paquete viaja hacia la ciudad de destino con Coordinadora / Servientrega.
-                          </p>
-                        </div>
-
-                        {/* 3. Entregado */}
-                        <div className="pl-6 relative">
-                          <span className="absolute -left-[11px] top-0.5 bg-zinc-300 rounded-full h-5 w-5 border-2 border-white shadow-sm flex items-center justify-center text-white">
-                            <span className="h-2 w-2 rounded-full bg-zinc-100"></span>
-                          </span>
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                            <h5 className="text-sm font-bold text-zinc-400">3. Entregado</h5>
-                            <span className="text-xs text-zinc-400">Dirección de Entrega</span>
-                          </div>
-                          <p className="text-xs text-zinc-400 mt-0.5">
-                            El mensajero entregará el paquete y recaudará el valor Contra Entrega.
-                          </p>
-                        </div>
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                                <h5
+                                  className={`text-sm font-bold ${
+                                    step.actual
+                                      ? 'text-marca-primario'
+                                      : step.completado
+                                      ? 'text-zinc-900'
+                                      : 'text-zinc-400'
+                                  }`}
+                                >
+                                  {idx + 1}. {step.paso}
+                                </h5>
+                                {step.actual && (
+                                  <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100 w-fit">
+                                    Estado Actual
+                                  </span>
+                                )}
+                              </div>
+                              {step.fecha && (
+                                <p className="text-xs text-zinc-500 mt-0.5">
+                                  {formatDate(step.fecha)}
+                                </p>
+                              )}
+                            </li>
+                          ))}
+                        </ol>
                       </div>
+
+                      {/* Artículos del pedido */}
+                      {Array.isArray(trackingResult.detalles) &&
+                        trackingResult.detalles.length > 0 && (
+                          <div className="pt-6 border-t border-zinc-100">
+                            <h4 className="text-sm font-bold text-zinc-700 uppercase tracking-wider mb-3">
+                              Artículos en tu Envío
+                            </h4>
+                            <ul className="divide-y divide-zinc-100 text-sm">
+                              {trackingResult.detalles.map((det) => (
+                                <li
+                                  key={det.id_detalle || `${det.sku_producto}-${det.variante}`}
+                                  className="py-2.5 flex items-center justify-between gap-3"
+                                >
+                                  <div>
+                                    <p className="font-bold text-zinc-900">
+                                      {det.nombre_producto || det.sku_producto}
+                                    </p>
+                                    <p className="text-xs text-zinc-500">
+                                      Variante: {det.variante} · Cantidad: {det.cantidad}
+                                    </p>
+                                  </div>
+                                  <span className="font-bold text-zinc-900">
+                                    {formatCurrency(det.subtotal)}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                     </div>
                   </div>
                 )}

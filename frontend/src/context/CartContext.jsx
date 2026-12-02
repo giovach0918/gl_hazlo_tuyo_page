@@ -30,6 +30,65 @@ const initialState = {
 };
 
 /**
+ * Normaliza un texto de variante a sufijo de ID.
+ * @param {string} variant
+ * @returns {string}
+ */
+function normalizeVariantSlug(variant) {
+  return String(variant || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-');
+}
+
+/**
+ * Extrae o deriva el `sku_producto` oficial en mayúsculas (ej. `GL-FACIAL-AY1688`)
+ * tanto para productos nuevos de API/mockData como para ítems heredados en localStorage.
+ *
+ * @param {Object} item
+ * @returns {string}
+ */
+function resolveSkuProducto(item) {
+  if (!item || typeof item !== 'object') return '';
+
+  if (item.sku_producto && String(item.sku_producto).trim() !== '') {
+    return String(item.sku_producto).trim().toUpperCase();
+  }
+  if (item.sku && String(item.sku).trim() !== '') {
+    return String(item.sku).trim().toUpperCase();
+  }
+
+  let baseId = String(item.id || '').trim();
+  if (baseId && item.variant) {
+    const variantSuffix = `-${normalizeVariantSlug(item.variant)}`;
+    if (variantSuffix.length > 1 && baseId.toLowerCase().endsWith(variantSuffix)) {
+      baseId = baseId.slice(0, baseId.length - variantSuffix.length);
+    }
+  }
+
+  return baseId.toUpperCase();
+}
+
+/**
+ * Garantiza que un ítem restaurado desde localStorage conserve `sku_producto`
+ * y campos numéricos válidos.
+ * @param {Object} item
+ * @returns {Object|null}
+ */
+function normalizeStoredItem(item) {
+  if (!item || typeof item !== 'object' || !item.id) return null;
+  return {
+    id: String(item.id),
+    sku_producto: resolveSkuProducto(item),
+    name: item.name || 'Producto GL',
+    variant: item.variant || 'Estándar',
+    price: Number(item.price) || 0,
+    quantity: Math.max(1, Number(item.quantity) || 1),
+    image: item.image || '',
+  };
+}
+
+/**
  * Carga inicial perezosa y segura desde localStorage
  * @param {Object} defaultState
  * @returns {Object}
@@ -43,7 +102,7 @@ const initializeState = (defaultState) => {
     const parsed = JSON.parse(stored);
     return {
       ...defaultState,
-      items: Array.isArray(parsed) ? parsed : [],
+      items: Array.isArray(parsed) ? parsed.map(normalizeStoredItem).filter(Boolean) : [],
     };
   } catch (err) {
     console.error('[CartContext] Error al leer el carrito de localStorage:', err);
@@ -61,12 +120,19 @@ const cartReducer = (state, action) => {
   switch (action.type) {
     case CART_ACTIONS.ADD_ITEM: {
       const { product, quantity = 1, autoOpen = true } = action.payload;
-      const parsedQty = Math.max(1, Number(quantity) || 1);
+      if (!product) return state;
 
-      // Clave única basada en ID o ID + variante
-      const itemId = product.variant && !product.id.includes(product.variant)
-        ? `${product.id}-${product.variant.toLowerCase().replace(/\s+/g, '-')}`
-        : product.id;
+      const parsedQty = Math.max(1, Number(quantity) || 1);
+      const skuProducto = resolveSkuProducto(product);
+      const baseId = String(product.id || skuProducto || '').trim();
+      const variantLabel = product.variant || 'Estándar';
+      const variantSlug = normalizeVariantSlug(variantLabel);
+
+      // Clave única basada en ID base + variante (permite múltiples variantes del mismo SKU)
+      const itemId =
+        variantSlug && !baseId.toLowerCase().endsWith(`-${variantSlug}`)
+          ? `${baseId}-${variantSlug}`
+          : baseId;
 
       const existingIndex = state.items.findIndex((item) => item.id === itemId);
 
@@ -74,14 +140,19 @@ const cartReducer = (state, action) => {
       if (existingIndex > -1) {
         nextItems = state.items.map((item, idx) =>
           idx === existingIndex
-            ? { ...item, quantity: item.quantity + parsedQty }
+            ? {
+                ...item,
+                sku_producto: item.sku_producto || skuProducto,
+                quantity: item.quantity + parsedQty,
+              }
             : item
         );
       } else {
         const newItem = {
           id: itemId,
+          sku_producto: skuProducto,
           name: product.name || 'Producto GL',
-          variant: product.variant || 'Estándar',
+          variant: variantLabel,
           price: Number(product.price) || 0,
           quantity: parsedQty,
           image: product.image || '',
@@ -181,7 +252,9 @@ const cartReducer = (state, action) => {
     case CART_ACTIONS.SYNC_FROM_STORAGE: {
       return {
         ...state,
-        items: Array.isArray(action.payload) ? action.payload : [],
+        items: Array.isArray(action.payload)
+          ? action.payload.map(normalizeStoredItem).filter(Boolean)
+          : [],
       };
     }
 

@@ -8,14 +8,16 @@ import {
 } from '../components';
 import {
   HERO_DATA,
-  CATEGORIES_DATA,
-  PRODUCTS_DATA,
   TESTIMONIALS_DATA,
 } from '../data/mockData';
 import { useCart } from '../hooks/useCart';
+import { useCategories } from '../hooks/useCategories';
+import { useProducts } from '../hooks/useProducts';
 
 export default function Home({ onAddToCart }) {
   const { addItem } = useCart();
+  const { categories, loading: categoriesLoading } = useCategories();
+  const { products, loading: productsLoading } = useProducts({ destacado: true });
 
   const handleAddToCart = onAddToCart || ((product) => {
     addItem(product, product.quantity || 1, true);
@@ -33,20 +35,39 @@ export default function Home({ onAddToCart }) {
         bgImage={HERO_DATA.bgImage}
       />
 
-      {/* Carrusel de Categorías */}
-      <CategoryCarousel
-        title="Explora por Categorías"
-        subtitle="Soluciones diseñadas para tu descanso, tonificación e hidratación activa."
-        categories={CATEGORIES_DATA}
-      />
+      {/* Carrusel de Categorías (conectado a GET /api/categorias vía useCategories) */}
+      {categoriesLoading && categories.length === 0 ? (
+        <section
+          aria-label="Cargando categorías"
+          className="container mx-auto px-4 py-12 sm:py-16 text-center"
+        >
+          <p className="text-marca-gris font-semibold">Cargando categorías...</p>
+        </section>
+      ) : (
+        <CategoryCarousel
+          title="Explora por Categorías"
+          subtitle="Soluciones diseñadas para tu descanso, tonificación e hidratación activa."
+          categories={categories}
+        />
+      )}
 
-      {/* Carrusel de Productos Destacados */}
-      <ProductCarousel
-        title="Productos Destacados"
-        subtitle="Los artículos favoritos de nuestros clientes con garantía oficial y pago contra entrega."
-        products={PRODUCTS_DATA}
-        onAddToCart={handleAddToCart}
-      />
+      {/* Carrusel de Productos Destacados (conectado a GET /api/productos?destacado=true vía useProducts) */}
+      {productsLoading && products.length === 0 ? (
+        <section
+          id="catalogo"
+          aria-label="Cargando productos destacados"
+          className="container mx-auto px-4 py-12 sm:py-16 text-center"
+        >
+          <p className="text-marca-gris font-semibold">Cargando productos destacados...</p>
+        </section>
+      ) : (
+        <ProductCarousel
+          title="Productos Destacados"
+          subtitle="Los artículos favoritos de nuestros clientes con garantía oficial y pago contra entrega."
+          products={products}
+          onAddToCart={handleAddToCart}
+        />
+      )}
 
       {/* Video Demostrativo */}
       <VideoSection />

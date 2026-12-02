@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useCart } from '../../hooks/useCart';
 import { formatCurrency } from '../../utils/formatCurrency';
 import { cn } from '../../utils/cn';
@@ -7,15 +8,15 @@ import { CartItem } from './CartItem';
 /**
  * CartDrawer Component
  * Panel lateral deslizable para gestión del carrito de compras con animaciones fluidas y accesibilidad táctil.
- * Conectado directamente a useCart() con soporte de props opcionales para máxima flexibilidad.
+ * El botón "Pagar Seguro (Contra Entrega)" cierra el drawer y navega a /checkout.
  *
  * @param {Object} [props]
  * @param {boolean} [props.isOpen] Estado de visibilidad del drawer.
  * @param {() => void} [props.onClose] Callback para cerrar el drawer.
- * @param {Array<{ id: string, name: string, variant: string, price: number, quantity: number, image: string }>} [props.items] Lista de artículos en el carrito.
+ * @param {Array<{ id: string, sku_producto?: string, name: string, variant: string, price: number, quantity: number, image: string }>} [props.items] Lista de artículos en el carrito.
  * @param {(id: string, newQty: number) => void} [props.onUpdateQuantity] Callback al incrementar/reducir cantidad.
  * @param {(id: string) => void} [props.onRemoveItem] Callback al eliminar un producto.
- * @param {() => void} [props.onCheckout] Callback al pulsar "Pagar Seguro".
+ * @param {() => void} [props.onCheckout] Callback opcional al pulsar "Pagar Seguro".
  */
 export const CartDrawer = ({
   isOpen: propIsOpen,
@@ -25,6 +26,8 @@ export const CartDrawer = ({
   onRemoveItem: propOnRemoveItem,
   onCheckout: propOnCheckout,
 }) => {
+  const navigate = useNavigate();
+
   let cart = null;
   try {
     cart = useCart();
@@ -39,7 +42,11 @@ export const CartDrawer = ({
     propOnUpdateQuantity || ((id, qty) => cart?.updateQuantity(id, qty));
   const onRemoveItem = propOnRemoveItem || ((id) => cart?.removeItem(id));
   const onCheckout =
-    propOnCheckout || (() => alert('¡Redirigiendo a pasarela de pagos seguros!'));
+    propOnCheckout ||
+    (() => {
+      onClose();
+      navigate('/checkout');
+    });
 
   // Prevenir scroll en el body y escuchar tecla Escape
   useEffect(() => {

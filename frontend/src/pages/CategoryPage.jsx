@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ProductCard } from '../components';
-import { PRODUCTS_DATA, CATEGORIES_DATA } from '../data/mockData';
+import { categoryService } from '../services/categoryService';
+import { productService } from '../services/productService';
 import { useCart } from '../hooks/useCart';
 
 export default function CategoryPage({ categorySlug: propCategorySlug, onAddToCart }) {
@@ -11,17 +12,64 @@ export default function CategoryPage({ categorySlug: propCategorySlug, onAddToCa
 
   const { addItem } = useCart();
 
-  // Búsqueda estricta de la categoría por slug o id exacto (sin objeto sintético fallback)
-  const currentCategory = CATEGORIES_DATA.find(
-    (c) => (c.slug && c.slug.toLowerCase() === cleanSlug) || (c.id && c.id.toLowerCase() === cleanSlug)
-  );
+  const [currentCategory, setCurrentCategory] = useState(null);
+  const [filteredProducts, setFilteredProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [isNotFound, setIsNotFound] = useState(false);
 
-  const isNotFound = !currentCategory;
+  useEffect(() => {
+    let isMounted = true;
 
-  // Filtrado estricto por categorySlug exacto
-  const filteredProducts = isNotFound
-    ? []
-    : PRODUCTS_DATA.filter((p) => p.categorySlug?.toLowerCase() === cleanSlug);
+    const loadCategoryData = async () => {
+      if (!cleanSlug) {
+        if (isMounted) {
+          setCurrentCategory(null);
+          setFilteredProducts([]);
+          setIsNotFound(true);
+          setLoading(false);
+        }
+        return;
+      }
+
+      setLoading(true);
+      setIsNotFound(false);
+
+      try {
+        const category = await categoryService.getCategoryBySlug(cleanSlug);
+        if (!category) {
+          if (isMounted) {
+            setCurrentCategory(null);
+            setFilteredProducts([]);
+            setIsNotFound(true);
+          }
+          return;
+        }
+
+        const products = await productService.getProducts({ categoria: category.slug || cleanSlug });
+        if (isMounted) {
+          setCurrentCategory(category);
+          setFilteredProducts(Array.isArray(products) ? products : []);
+          setIsNotFound(false);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setCurrentCategory(null);
+          setFilteredProducts([]);
+          setIsNotFound(true);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadCategoryData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [cleanSlug]);
 
   const handleAddToCart = (product) => {
     if (onAddToCart) {
@@ -31,7 +79,9 @@ export default function CategoryPage({ categorySlug: propCategorySlug, onAddToCa
     }
   };
 
-  const categoryLabel = isNotFound
+  const categoryLabel = loading
+    ? 'Cargando...'
+    : isNotFound || !currentCategory
     ? 'Categoría no encontrada'
     : currentCategory.name || currentCategory.title;
 
@@ -56,7 +106,15 @@ export default function CategoryPage({ categorySlug: propCategorySlug, onAddToCa
         </span>
       </nav>
 
-      {isNotFound ? (
+      {loading ? (
+        <section
+          aria-label="Cargando categoría"
+          className="py-16 text-center space-y-3"
+        >
+          <p className="text-lg font-bold text-marca-negro">Cargando catálogo...</p>
+          <p className="text-sm text-marca-gris">Consultando productos disponibles.</p>
+        </section>
+      ) : isNotFound || !currentCategory ? (
         <section
           aria-labelledby="category-not-found-title"
           className="w-full max-w-2xl bg-white rounded-3xl shadow-xl shadow-marca-negro/5 border border-zinc-100 p-8 sm:p-12 md:p-14 text-center mx-auto my-8 flex flex-col items-center"

@@ -1,83 +1,244 @@
 /**
  * Cliente HTTP base para el consumo de APIs en GL Hazlo Tuyo.
- * Construido sobre Fetch API con manejo centralizado de errores y encabezados JSON.
+ * Construido sobre Fetch API con:
+ * - Base `/api` (resuelta por el proxy de Vite hacia :3000)
+ * - Inyección automática de `Authorization: Bearer <token>` desde localStorage
+ * - Desempaquetado uniforme de `{ ok, message, data, errors }`
+ * - Limpieza segura de sesión ante respuestas 401 con sesión activa
  */
 
 const API_BASE_URL =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) ||
-  (typeof process !== 'undefined' && process.env && process.env.REACT_APP_API_URL) ||
   '/api';
+
+export const AUTH_TOKEN_STORAGE_KEY = 'gl_hazlo_tuyo_auth_token';
+
+const unauthorizedListeners = new Set();
+
+/**
+ * Obtiene el token JWT almacenado en localStorage de forma segura.
+ * @returns {string|null}
+ */
+export function getAuthToken() {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Guarda el token JWT en localStorage.
+ * @param {string} token
+ */
+export function setAuthToken(token) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    }
+  } catch (err) {
+    console.error('[apiClient] Error al guardar token en localStorage:', err);
+  }
+}
+
+/**
+ * Elimina el token JWT de localStorage.
+ */
+export function clearAuthToken() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+  } catch (err) {
+    console.error('[apiClient] Error al limpiar token en localStorage:', err);
+  }
+}
+
+/**
+ * Registra un listener que será invocado cuando el servidor responda 401 con una sesión activa.
+ * @param {(info: { status: number, message: string, endpoint: string }) => void} listener
+ * @returns {() => void} Función para desuscribir el listener
+ */
+export function registerUnauthorizedHandler(listener) {
+  if (typeof listener !== 'function') return () => {};
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
+/**
+ * Notifica limpieza segura de sesión ante un 401 autenticado.
+ * @param {{ status: number, message: string, endpoint: string }} info
+ */
+function notifyUnauthorizedSession(info) {
+  clearAuthToken();
+
+  unauthorizedListeners.forEach((listener) => {
+    try {
+      listener(info);
+    } catch (err) {
+      console.error('[apiClient] Error ejecutando listener de sesión expirada:', err);
+    }
+  });
+
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    try {
+      window.dispatchEvent(new CustomEvent('gl:auth-unauthorized', { detail: info }));
+    } catch {
+      // Ignorar en entornos sin soporte de CustomEvent
+    }
+  }
+}
 
 /**
  * Clase para tipar errores personalizados de API.
  */
 export class ApiError extends Error {
-  constructor(message, status, data = null) {
+  /**
+   * @param {string} message
+   * @param {number} status
+   * @param {Array<string>} [errors=[]]
+   * @param {any} [data=null]
+   */
+  constructor(message, status, errors = [], data = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.errors = Array.isArray(errors) ? errors : [];
     this.data = data;
   }
 }
 
 /**
+ * Determina si una respuesta 401 corresponde a una sesión inválida/expirada
+ * (excluyendo validación de contraseña actual en /clientes/password).
+ * @param {string} endpoint
+ * @param {string} message
+ * @returns {boolean}
+ */
+function isPasswordValidation401(endpoint, message) {
+  const normalizedEndpoint = String(endpoint || '').toLowerCase();
+  const normalizedMessage = String(message || '').toLowerCase();
+  return (
+    normalizedEndpoint.includes('/clientes/password') &&
+    normalizedMessage.includes('contraseña actual')
+  );
+}
+
+/**
  * Petición centralizada con Fetch.
  *
- * @param {string} endpoint - Ruta relativa (ej: '/products')
- * @param {RequestInit} [options={}] - Opciones de fetch (method, body, headers, etc.)
+ * @param {string} endpoint - Ruta relativa (ej: '/productos')
+ * @param {RequestInit & {
+ *   skipAuth?: boolean,
+ *   skipAuthCleanup?: boolean,
+ *   rawEnvelope?: boolean
+ * }} [options={}] - Opciones de fetch y control de autenticación/desempaquetado
  * @returns {Promise<any>}
  */
 export async function apiClient(endpoint, options = {}) {
-  const url = `${API_BASE_URL.replace(/\/$/, '')}/${endpoint.replace(/^\//, '')}`;
+  const {
+    skipAuth = false,
+    skipAuthCleanup = false,
+    rawEnvelope = false,
+    headers: customHeaders = {},
+    ...fetchOptions
+  } = options;
 
-  const defaultHeaders = {
-    'Content-Type': 'application/json',
+  const url = `${API_BASE_URL.replace(/\/$/, '')}/${String(endpoint).replace(/^\//, '')}`;
+
+  const token = skipAuth ? null : getAuthToken();
+  const hasActiveSession = Boolean(token);
+
+  const headers = {
     Accept: 'application/json',
+    ...customHeaders,
   };
+
+  const isFormData =
+    typeof FormData !== 'undefined' && fetchOptions.body instanceof FormData;
+
+  if (!isFormData && !headers['Content-Type'] && !headers['content-type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  if (token && !headers.Authorization && !headers.authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
 
   const config = {
-    ...options,
-    headers: {
-      ...defaultHeaders,
-      ...options.headers,
-    },
+    ...fetchOptions,
+    headers,
   };
 
-  if (config.body && typeof config.body === 'object' && !(config.body instanceof FormData)) {
+  if (config.body && typeof config.body === 'object' && !isFormData) {
     config.body = JSON.stringify(config.body);
   }
 
   try {
     const response = await fetch(url, config);
 
-    // Si la respuesta no es 2xx, parsear error
-    if (!response.ok) {
-      let errorData = null;
-      try {
-        errorData = await response.json();
-      } catch {
-        // En caso de que el servidor no responda con JSON
-      }
-
-      const errorMessage =
-        (errorData && (errorData.message || errorData.error)) ||
-        `Error HTTP ${response.status}: ${response.statusText}`;
-
-      throw new ApiError(errorMessage, response.status, errorData);
-    }
-
-    // Si no hay contenido (204 No Content)
     if (response.status === 204) {
       return null;
     }
 
-    return await response.json();
+    let payload = null;
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+    } else {
+      try {
+        const text = await response.text();
+        payload = text ? JSON.parse(text) : null;
+      } catch {
+        payload = null;
+      }
+    }
+
+    const isEnvelope =
+      payload !== null && typeof payload === 'object' && Object.prototype.hasOwnProperty.call(payload, 'ok');
+    const envelopeFailed = isEnvelope && payload.ok === false;
+
+    if (!response.ok || envelopeFailed) {
+      const errorMessage =
+        (payload && (payload.message || payload.error)) ||
+        `Error HTTP ${response.status}: ${response.statusText}`;
+      const errorList = payload && Array.isArray(payload.errors) ? payload.errors : [];
+
+      if (
+        response.status === 401 &&
+        hasActiveSession &&
+        !skipAuthCleanup &&
+        !isPasswordValidation401(endpoint, errorMessage)
+      ) {
+        notifyUnauthorizedSession({
+          status: response.status,
+          message: errorMessage,
+          endpoint,
+        });
+      }
+
+      throw new ApiError(errorMessage, response.status, errorList, payload);
+    }
+
+    if (isEnvelope) {
+      return rawEnvelope ? payload : payload.data;
+    }
+
+    return payload;
   } catch (err) {
     if (err instanceof ApiError) {
       throw err;
     }
-    // Errores de red o de parseo
-    throw new ApiError(err.message || 'Error de conexión con el servidor', 0);
+    throw new ApiError(err.message || 'Error de conexión con el servidor', 0, []);
   }
 }
 

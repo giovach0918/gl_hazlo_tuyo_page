@@ -4,3 +4,7 @@ export { default as ProductDetailPage } from './ProductDetailPage';
 export { default as LegalPage } from './LegalPage';
 export { default as AdminProducts } from './AdminProducts';
 export { default as NotFoundPage } from './NotFoundPage';
+export { default as LoginPage } from './LoginPage';
+export { default as RegisterPage } from './RegisterPage';
+export { default as AccountPage } from './AccountPage';
+export { default as CheckoutPage } from './CheckoutPage';

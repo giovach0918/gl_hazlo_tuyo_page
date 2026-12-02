@@ -1,54 +1,86 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ProductGallery, VariantSelector } from '../components';
-import { PRODUCTS_DATA } from '../data/mockData';
+import { productService } from '../services/productService';
 import { useCart } from '../hooks/useCart';
 
 export default function ProductDetailPage({ productSlug: propProductSlug, onAddToCart }) {
   const { productSlug: paramProductSlug } = useParams();
   const rawParam = propProductSlug || paramProductSlug || '';
-  const searchKey = rawParam.replace(/^producto-/, '').toLowerCase();
+  const searchKey = rawParam.replace(/^producto-/, '').trim();
 
-  // Búsqueda estricta por slug, id, id normalizado (sin prefijo gl-) o detailsUrl exacto (sin fallback || PRODUCTS_DATA[0] ni includes ambiguos)
-  const product =
-    PRODUCTS_DATA.find((p) => {
-      const pSlug = (p.slug || '').toLowerCase();
-      const pId = (p.id || '').toLowerCase();
-      const pNormId = pId.replace(/^gl-/, '');
-      const detailsUrl = (p.detailsUrl || '').toLowerCase();
-
-      return (
-        pSlug === searchKey ||
-        pId === searchKey ||
-        pNormId === searchKey ||
-        detailsUrl === searchKey ||
-        detailsUrl === `/producto/${searchKey}` ||
-        detailsUrl === `/producto-${searchKey}`
-      );
-    }) || null;
-
-  // Estados iniciales protegidos contra product === null
-  const [selectedVariant, setSelectedVariant] = useState(
-    product ? product.variants?.[0] || product.variant || 'Estándar' : ''
-  );
+  const [product, setProduct] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [selectedVariant, setSelectedVariant] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
 
   const { addItem } = useCart();
 
-  // Sincronizar estado al cambiar de producto protegido contra product === null
+  // Consultar producto real en backend (GET /api/productos/slug/:slug o /sku/:sku)
   useEffect(() => {
-    if (!product) return;
-    setSelectedVariant(product.variants?.[0] || product.variant || 'Estándar');
-    setQuantity(1);
-    setAdded(false);
-  }, [product?.id, product?.slug]);
+    let isMounted = true;
+
+    const loadProduct = async () => {
+      if (!searchKey) {
+        if (isMounted) {
+          setProduct(null);
+          setLoading(false);
+        }
+        return;
+      }
+
+      setLoading(true);
+      setAdded(false);
+
+      try {
+        let fetched = null;
+        const looksLikeSku = /^gl-/i.test(searchKey);
+
+        if (looksLikeSku) {
+          try {
+            fetched = await productService.getProductBySku(searchKey);
+          } catch {
+            fetched = await productService.getProductBySlug(searchKey);
+          }
+        } else {
+          try {
+            fetched = await productService.getProductBySlug(searchKey);
+          } catch {
+            fetched = await productService.getProductBySku(searchKey);
+          }
+        }
+
+        if (isMounted) {
+          setProduct(fetched || null);
+          if (fetched) {
+            setSelectedVariant(fetched.variants?.[0] || fetched.variant || 'Estándar');
+            setQuantity(1);
+          }
+        }
+      } catch {
+        if (isMounted) {
+          setProduct(null);
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadProduct();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [searchKey]);
 
   const handleAdd = () => {
     if (!product) return;
     const productToAdd = {
       ...product,
-      variant: selectedVariant,
+      variant: selectedVariant || product.variants?.[0] || 'Estándar',
       quantity,
     };
     if (onAddToCart) {
@@ -59,6 +91,15 @@ export default function ProductDetailPage({ productSlug: propProductSlug, onAddT
     setAdded(true);
     setTimeout(() => setAdded(false), 1500);
   };
+
+  if (loading) {
+    return (
+      <div className="container mx-auto px-4 py-16 text-center space-y-3">
+        <p className="text-lg font-bold text-marca-negro">Cargando producto...</p>
+        <p className="text-sm text-marca-gris">Consultando detalles y disponibilidad en tiempo real.</p>
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -103,6 +144,8 @@ export default function ProductDetailPage({ productSlug: propProductSlug, onAddT
     );
   }
 
+  const outOfStock = typeof product.stock === 'number' && product.stock <= 0;
+
   return (
     <div className="container mx-auto px-4 py-8 lg:py-16">
       {/* Migas de Pan (Breadcrumbs) */}
@@ -141,9 +184,22 @@ export default function ProductDetailPage({ productSlug: propProductSlug, onAddT
         {/* Información y Compra */}
         <div className="flex flex-col gap-6">
           <div className="border-b border-marca-gris/20 pb-6 flex flex-col gap-3">
-            <span className="text-xs font-bold text-marca-primario uppercase tracking-wider bg-marca-primario/10 px-3 py-1 rounded-md w-fit">
-              {product.category}
-            </span>
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="text-xs font-bold text-marca-primario uppercase tracking-wider bg-marca-primario/10 px-3 py-1 rounded-md w-fit">
+                {product.category}
+              </span>
+              {typeof product.stock === 'number' && (
+                <span
+                  className={`text-xs font-bold px-3 py-1 rounded-md ${
+                    outOfStock
+                      ? 'bg-red-50 text-red-700'
+                      : 'bg-emerald-50 text-emerald-700'
+                  }`}
+                >
+                  {outOfStock ? 'Agotado' : `Disponible (${product.stock} uds)`}
+                </span>
+              )}
+            </div>
 
             <h1 className="text-3xl sm:text-4xl font-corporativa font-black text-marca-negro tracking-tight leading-tight">
               {product.name}
@@ -205,7 +261,8 @@ export default function ProductDetailPage({ productSlug: propProductSlug, onAddT
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="px-4 text-marca-gris hover:bg-marca-crema hover:text-marca-negro focus:outline-none focus:ring-2 focus:ring-inset focus:ring-marca-primario transition-colors h-full min-h-[48px] min-w-[48px] flex-1 text-2xl font-medium leading-none flex items-center justify-center"
+                disabled={outOfStock}
+                className="px-4 text-marca-gris hover:bg-marca-crema hover:text-marca-negro disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-marca-primario transition-colors h-full min-h-[48px] min-w-[48px] flex-1 text-2xl font-medium leading-none flex items-center justify-center"
                 aria-label="Disminuir cantidad"
               >
                 -
@@ -215,8 +272,15 @@ export default function ProductDetailPage({ productSlug: propProductSlug, onAddT
               </span>
               <button
                 type="button"
-                onClick={() => setQuantity((q) => q + 1)}
-                className="px-4 text-marca-gris hover:bg-marca-crema hover:text-marca-negro focus:outline-none focus:ring-2 focus:ring-inset focus:ring-marca-primario transition-colors h-full min-h-[48px] min-w-[48px] flex-1 text-2xl font-medium leading-none flex items-center justify-center"
+                onClick={() =>
+                  setQuantity((q) =>
+                    typeof product.stock === 'number' && product.stock > 0
+                      ? Math.min(product.stock, q + 1)
+                      : q + 1
+                  )
+                }
+                disabled={outOfStock}
+                className="px-4 text-marca-gris hover:bg-marca-crema hover:text-marca-negro disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-marca-primario transition-colors h-full min-h-[48px] min-w-[48px] flex-1 text-2xl font-medium leading-none flex items-center justify-center"
                 aria-label="Aumentar cantidad"
               >
                 +
@@ -226,9 +290,12 @@ export default function ProductDetailPage({ productSlug: propProductSlug, onAddT
             <button
               type="button"
               onClick={handleAdd}
-              className="flex-1 bg-marca-primario hover:bg-indigo-600 text-white font-corporativa font-black py-3 px-8 rounded-xl shadow-[0_4px_20px_rgba(46,47,220,0.4)] hover:shadow-[0_6px_25px_rgba(46,47,220,0.6)] transition-all active:scale-[0.98] uppercase tracking-wide min-h-[48px] min-w-[48px] text-base sm:text-lg h-14 flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-marca-primario"
+              disabled={outOfStock}
+              className="flex-1 bg-marca-primario hover:bg-indigo-600 disabled:opacity-50 text-white font-corporativa font-black py-3 px-8 rounded-xl shadow-[0_4px_20px_rgba(46,47,220,0.4)] hover:shadow-[0_6px_25px_rgba(46,47,220,0.6)] transition-all active:scale-[0.98] uppercase tracking-wide min-h-[48px] min-w-[48px] text-base sm:text-lg h-14 flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-marca-primario"
             >
-              {added ? (
+              {outOfStock ? (
+                'Agotado'
+              ) : added ? (
                 <>
                   <svg aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />

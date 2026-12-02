@@ -252,7 +252,7 @@ ON DUPLICATE KEY UPDATE
     variantes       = nuevo.variantes;
 
 -- -----------------------------------------------------------------------------
--- 3. Cupones de prueba para QA (3)
+-- 3. Cupones de prueba para QA (3) — Inactivos por defecto (activo = FALSE)
 --    - PROMO5    : 5 % público (en 1.ª compra registrada debe ganar el 10 % bienvenida)
 --    - VIP15     : 15 % solo registrados, mínimo $50.000 (prevalece sobre 10 % sin acumular)
 --    - INVITADO8 : 8 % público, mínimo $30.000 (válido en compra como invitado)
@@ -274,7 +274,7 @@ VALUES
         5.00,
         0.00,
         FALSE,
-        TRUE,
+        FALSE,
         NULL,
         NULL
     ),
@@ -284,7 +284,7 @@ VALUES
         15.00,
         50000.00,
         TRUE,
-        TRUE,
+        FALSE,
         100,
         NULL
     ),
@@ -294,7 +294,7 @@ VALUES
         8.00,
         30000.00,
         FALSE,
-        TRUE,
+        FALSE,
         200,
         NULL
     ) AS nuevo

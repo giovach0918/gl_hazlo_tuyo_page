@@ -31,16 +31,29 @@ export const Footer = ({
 }) => {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email) return;
+    if (!email.trim()) return;
 
-    if (onNewsletterSubmit) {
-      onNewsletterSubmit(email);
+    setErrorMessage('');
+    setSubmitting(true);
+
+    try {
+      const response = onNewsletterSubmit ? await onNewsletterSubmit(email.trim()) : null;
+      setStatusMessage(
+        response?.message || '¡Gracias por suscribirte! Revisa tu correo pronto.'
+      );
+      setSubscribed(true);
+      setEmail('');
+    } catch (err) {
+      setErrorMessage(err?.message || 'No fue posible registrar tu suscripción. Intenta de nuevo.');
+    } finally {
+      setSubmitting(false);
     }
-    setSubscribed(true);
-    setEmail('');
   };
 
   /**
@@ -150,8 +163,11 @@ export const Footer = ({
             </p>
 
             {subscribed ? (
-              <div className="p-4 bg-marca-primario/20 border border-marca-primario/40 rounded-xl text-white text-xs sm:text-sm font-semibold text-center backdrop-blur-sm shadow-[0_0_15px_rgba(46,47,220,0.2)]">
-                ¡Gracias por suscribirte! Revisa tu correo pronto.
+              <div
+                role="status"
+                className="p-4 bg-marca-primario/20 border border-marca-primario/40 rounded-xl text-white text-xs sm:text-sm font-semibold text-center backdrop-blur-sm shadow-[0_0_15px_rgba(46,47,220,0.2)]"
+              >
+                {statusMessage || '¡Gracias por suscribirte! Revisa tu correo pronto.'}
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -172,16 +188,22 @@ export const Footer = ({
                     'transition-colors duration-200 min-h-[48px]'
                   )}
                 />
+                {errorMessage && (
+                  <p role="alert" className="text-xs font-semibold text-red-300">
+                    {errorMessage}
+                  </p>
+                )}
                 <button
                   type="submit"
+                  disabled={submitting}
                   className={cn(
-                    'w-full bg-marca-primario hover:bg-indigo-600 text-white font-bold px-5 py-3 rounded-xl',
+                    'w-full bg-marca-primario hover:bg-indigo-600 disabled:opacity-50 text-white font-bold px-5 py-3 rounded-xl',
                     'shadow-[0_4px_15px_rgba(46,47,220,0.4)] hover:shadow-[0_6px_20px_rgba(46,47,220,0.6)] transition-all text-sm',
                     'focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#0A0B26] focus:ring-marca-primario',
                     'min-h-[48px] uppercase tracking-wider active:scale-95'
                   )}
                 >
-                  Suscribirme
+                  {submitting ? 'Suscribiendo...' : 'Suscribirme'}
                 </button>
               </form>
             )}
