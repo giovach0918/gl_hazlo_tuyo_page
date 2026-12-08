@@ -141,6 +141,74 @@
           }
         },
         {
+          "name": "Listar Mis Direcciones Guardadas",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/clientes/direcciones"
+          }
+        },
+        {
+          "name": "Guardar Nueva Dirección (Casa / Oficina / Otro)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"etiqueta\": \"Oficina\",\n  \"alias\": \"Sede Norte\",\n  \"nombre_destinatario\": \"Laura Camila Martínez\",\n  \"telefono_contacto\": \"3112223344\",\n  \"departamento\": \"Bogotá D.C.\",\n  \"ciudad\": \"Bogotá\",\n  \"direccion_linea\": \"Calle 100 # 19-61\",\n  \"referencia\": \"Oficina 604\",\n  \"es_principal\": true\n}"
+            },
+            "url": "{{baseUrl}}/clientes/direcciones"
+          }
+        },
+        {
+          "name": "Editar Dirección Guardada",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"etiqueta\": \"Casa\",\n  \"alias\": \"Apto Chapinero\",\n  \"departamento\": \"Bogotá D.C.\",\n  \"ciudad\": \"Bogotá\",\n  \"direccion_linea\": \"Cra 15 # 85-20\",\n  \"referencia\": \"Torre 2 Apto 402\",\n  \"es_principal\": true\n}"
+            },
+            "url": "{{baseUrl}}/clientes/direcciones/1"
+          }
+        },
+        {
+          "name": "Marcar Dirección como Principal",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/clientes/direcciones/1/principal"
+          }
+        },
+        {
+          "name": "Eliminar Dirección Guardada",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/clientes/direcciones/2"
+          }
+        },
+        {
           "name": "Listar Todos los Clientes (Admin)",
           "request": {
             "auth": {
@@ -150,6 +218,50 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/clientes"
+          }
+        },
+        {
+          "name": "Suspender o Reactivar Cuenta sin Perder Historial (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"activo\": false,\n  \"motivo_suspension\": \"Revisión preventiva de seguridad\"\n}"
+            },
+            "url": "{{baseUrl}}/clientes/2/estado"
+          }
+        },
+        {
+          "name": "Asignar Rol Cliente / Despachador / Admin (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rol\": \"despachador\"\n}"
+            },
+            "url": "{{baseUrl}}/clientes/2/rol"
+          }
+        },
+        {
+          "name": "Desbloquear Login de Cuenta Bloqueada (Admin)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/clientes/2/desbloquear-login"
           }
         }
       ]

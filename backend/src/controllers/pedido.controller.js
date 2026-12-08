@@ -69,7 +69,7 @@ const pedidoController = {
 
   async updateStatus(req, res, next) {
     try {
-      const pedido = await pedidoService.updateStatus(req.params.id, req.body);
+      const pedido = await pedidoService.updateStatus(req.params.id, req.body, req.user || null);
       return sendSuccess(res, {
         statusCode: 200,
         message: `Estado del pedido actualizado a "${pedido.estado}".`,

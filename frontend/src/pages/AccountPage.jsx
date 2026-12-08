@@ -1,13 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { orderService } from '../services/orderService';
+import { addressService } from '../services/addressService';
 import { formatCurrency } from '../utils/formatCurrency';
+
+const ETIQUETAS_DIRECCION = ['Casa', 'Oficina', 'Otro'];
+
+const EMPTY_ADDRESS_FORM = {
+  etiqueta: 'Casa',
+  alias: '',
+  nombre_destinatario: '',
+  telefono_contacto: '',
+  departamento: 'Bogotá D.C.',
+  ciudad: 'Bogotá',
+  direccion_linea: '',
+  referencia: '',
+  es_principal: false,
+};
 
 /**
  * AccountPage Component (/mi-cuenta)
  * Vista privada del cliente autenticado:
  * - Estado real del beneficio "10 % OFF 1.ª compra" (Disponible vs Ya utilizado)
+ * - Libreta Multi-Dirección ('Casa', 'Oficina', 'Otro') con dirección principal
  * - Edición de perfil (PUT /api/clientes/perfil)
  * - Cambio de contraseña (PUT /api/clientes/password)
  * - Historial de pedidos reales (GET /api/pedidos/mis-pedidos)
@@ -20,6 +36,7 @@ export default function AccountPage() {
     logout,
     updateProfile,
     changePassword,
+    refreshProfile,
   } = useAuth();
   const navigate = useNavigate();
 
@@ -33,6 +50,16 @@ export default function AccountPage() {
   });
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMsg, setProfileMsg] = useState({ type: '', text: '' });
+
+  // Estado libreta de direcciones
+  const [addresses, setAddresses] = useState([]);
+  const [addressesLoading, setAddressesLoading] = useState(true);
+  const [addressMsg, setAddressMsg] = useState({ type: '', text: '' });
+  const [showAddressForm, setShowAddressForm] = useState(false);
+  const [editingAddressId, setEditingAddressId] = useState(null);
+  const [addressForm, setAddressForm] = useState(EMPTY_ADDRESS_FORM);
+  const [addressSaving, setAddressSaving] = useState(false);
+  const [addressActionId, setAddressActionId] = useState(null);
 
   // Estado formulario contraseña
   const [passwordForm, setPasswordForm] = useState({
@@ -59,6 +86,26 @@ export default function AccountPage() {
       acepta_novedades: Boolean(user.acepta_novedades),
     });
   }, [user]);
+
+  const loadAddresses = useCallback(async () => {
+    if (!isAuthenticated) return;
+    setAddressesLoading(true);
+    try {
+      const list = await addressService.getMyAddresses();
+      setAddresses(Array.isArray(list) ? list : []);
+    } catch (err) {
+      setAddressMsg({
+        type: 'error',
+        text: err?.message || 'No fue posible cargar tus direcciones guardadas.',
+      });
+    } finally {
+      setAddressesLoading(false);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    loadAddresses();
+  }, [loadAddresses]);
 
   // Cargar historial de pedidos desde GET /api/pedidos/mis-pedidos
   useEffect(() => {
@@ -105,6 +152,113 @@ export default function AccountPage() {
   }
 
   const welcomeAvailable = user?.descuento_bienvenida_usado === false;
+  const isOperator = user?.rol === 'admin' || user?.rol === 'despachador';
+
+  const openNewAddressForm = () => {
+    setEditingAddressId(null);
+    setAddressForm({
+      ...EMPTY_ADDRESS_FORM,
+      nombre_destinatario: `${user?.nombres || ''} ${user?.apellidos || ''}`.trim(),
+      telefono_contacto: user?.telefono || '',
+      es_principal: addresses.length === 0,
+    });
+    setAddressMsg({ type: '', text: '' });
+    setShowAddressForm(true);
+  };
+
+  const openEditAddressForm = (addr) => {
+    setEditingAddressId(addr.id_direccion);
+    setAddressForm({
+      etiqueta: addr.etiqueta || 'Casa',
+      alias: addr.alias || '',
+      nombre_destinatario: addr.nombre_destinatario || '',
+      telefono_contacto: addr.telefono_contacto || '',
+      departamento: addr.departamento === 'Colombia' ? 'Bogotá D.C.' : addr.departamento || '',
+      ciudad: addr.ciudad === 'Principal' ? 'Bogotá' : addr.ciudad || '',
+      direccion_linea: addr.direccion_linea || '',
+      referencia: addr.referencia || '',
+      es_principal: Boolean(addr.es_principal),
+    });
+    setAddressMsg({ type: '', text: '' });
+    setShowAddressForm(true);
+  };
+
+  const handleAddressSubmit = async (e) => {
+    e.preventDefault();
+    setAddressMsg({ type: '', text: '' });
+    setAddressSaving(true);
+
+    const payload = {
+      etiqueta: addressForm.etiqueta,
+      alias: addressForm.alias.trim() || null,
+      nombre_destinatario: addressForm.nombre_destinatario.trim(),
+      telefono_contacto: addressForm.telefono_contacto.trim(),
+      departamento: addressForm.departamento.trim(),
+      ciudad: addressForm.ciudad.trim(),
+      direccion_linea: addressForm.direccion_linea.trim(),
+      referencia: addressForm.referencia.trim() || null,
+      es_principal: Boolean(addressForm.es_principal),
+    };
+
+    try {
+      if (editingAddressId) {
+        await addressService.updateAddress(editingAddressId, payload);
+        setAddressMsg({ type: 'success', text: 'Dirección actualizada correctamente.' });
+      } else {
+        await addressService.createAddress(payload);
+        setAddressMsg({ type: 'success', text: 'Dirección agregada a tu libreta.' });
+      }
+      setShowAddressForm(false);
+      setEditingAddressId(null);
+      await Promise.all([loadAddresses(), refreshProfile().catch(() => {})]);
+    } catch (err) {
+      const detail = Array.isArray(err?.errors) && err.errors.length > 0 ? ` (${err.errors[0]})` : '';
+      setAddressMsg({
+        type: 'error',
+        text: `${err?.message || 'No se pudo guardar la dirección.'}${detail}`,
+      });
+    } finally {
+      setAddressSaving(false);
+    }
+  };
+
+  const handleSetPrincipal = async (idDireccion) => {
+    setAddressActionId(idDireccion);
+    setAddressMsg({ type: '', text: '' });
+    try {
+      await addressService.setPrincipalAddress(idDireccion);
+      setAddressMsg({ type: 'success', text: 'Dirección principal actualizada.' });
+      await Promise.all([loadAddresses(), refreshProfile().catch(() => {})]);
+    } catch (err) {
+      setAddressMsg({
+        type: 'error',
+        text: err?.message || 'No se pudo cambiar la dirección principal.',
+      });
+    } finally {
+      setAddressActionId(null);
+    }
+  };
+
+  const handleDeleteAddress = async (idDireccion) => {
+    setAddressActionId(idDireccion);
+    setAddressMsg({ type: '', text: '' });
+    try {
+      await addressService.deleteAddress(idDireccion);
+      setAddressMsg({ type: 'success', text: 'Dirección eliminada de tu libreta.' });
+      if (editingAddressId === idDireccion) {
+        setShowAddressForm(false);
+        setEditingAddressId(null);
+      }
+      await Promise.all([loadAddresses(), refreshProfile().catch(() => {})]);
+    } catch (err) {
+      setAddressMsg({
+        type: 'error',
+        text: err?.message || 'No se pudo eliminar la dirección.',
+      });
+    } finally {
+      setAddressActionId(null);
+    }
+  };
 
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
@@ -181,6 +335,16 @@ export default function AccountPage() {
     }
   };
 
+  const getTagBadgeClasses = (etiqueta) => {
+    if (etiqueta === 'Oficina') {
+      return 'bg-amber-50 text-amber-800 border-amber-200';
+    }
+    if (etiqueta === 'Otro') {
+      return 'bg-zinc-100 text-zinc-700 border-zinc-200';
+    }
+    return 'bg-marca-primario/10 text-marca-primario border-marca-primario/20';
+  };
+
   return (
     <div className="container mx-auto px-4 py-8 lg:py-14 max-w-5xl space-y-8">
       {/* Migas de pan */}
@@ -203,9 +367,16 @@ export default function AccountPage() {
       {/* Cabecera de cuenta */}
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl shadow-xl shadow-marca-negro/5 border border-zinc-100 p-6 sm:p-8">
         <div>
-          <span className="inline-flex items-center bg-marca-primario/10 text-marca-primario border border-marca-primario/20 px-3 py-1 rounded-full text-xs font-corporativa font-black uppercase tracking-wider mb-2">
-            Área Privada de Cliente
-          </span>
+          <div className="flex items-center gap-2 flex-wrap mb-2">
+            <span className="inline-flex items-center bg-marca-primario/10 text-marca-primario border border-marca-primario/20 px-3 py-1 rounded-full text-xs font-corporativa font-black uppercase tracking-wider">
+              Área Privada de Cliente
+            </span>
+            {user?.rol && user.rol !== 'cliente' && (
+              <span className="inline-flex items-center bg-[#0A0B26] text-white px-3 py-1 rounded-full text-xs font-corporativa font-black uppercase tracking-wider">
+                Rol: {user.rol}
+              </span>
+            )}
+          </div>
           <h1 className="text-2xl sm:text-3xl font-corporativa font-black text-marca-negro tracking-tight">
             Hola, {user?.nombres} {user?.apellidos}
           </h1>
@@ -213,13 +384,23 @@ export default function AccountPage() {
             {user?.correo} · Doc. {user?.documento}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-5 py-2.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-corporativa font-bold text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 w-full sm:w-fit"
-        >
-          Cerrar Sesión
-        </button>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
+          {isOperator && (
+            <Link
+              to="/admin"
+              className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-5 py-2.5 rounded-xl bg-[#0A0B26] hover:bg-marca-primario text-white font-corporativa font-black text-xs sm:text-sm uppercase tracking-wider transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-marca-primario"
+            >
+              {user?.rol === 'admin' ? 'Ir a Panel Admin' : 'Ir a Despachos'}
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-5 py-2.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-corporativa font-bold text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+          >
+            Cerrar Sesión
+          </button>
+        </div>
       </header>
 
       {/* Tarjeta de estado del beneficio 10 % OFF 1.ª compra */}
@@ -263,6 +444,347 @@ export default function AccountPage() {
           >
             Usar en Checkout
           </Link>
+        )}
+      </section>
+
+      {/* Libreta Multi-Dirección: Casa / Oficina / Otro */}
+      <section
+        aria-labelledby="addresses-section-title"
+        className="bg-white rounded-3xl shadow-xl shadow-marca-negro/5 border border-zinc-100 p-6 sm:p-8 space-y-6"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2
+              id="addresses-section-title"
+              className="text-xl font-corporativa font-black text-marca-negro border-l-4 border-marca-primario pl-3"
+            >
+              Mis Direcciones Guardadas (Casa / Oficina)
+            </h2>
+            <p className="text-xs sm:text-sm text-marca-gris mt-1 pl-4">
+              Guarda tus ubicaciones frecuentes para elegirlas en un toque durante el checkout.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => (showAddressForm ? setShowAddressForm(false) : openNewAddressForm())}
+            className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-5 py-2.5 rounded-xl bg-marca-primario hover:bg-indigo-600 text-white font-corporativa font-black text-xs sm:text-sm uppercase tracking-wider shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-marca-primario w-full sm:w-auto"
+          >
+            {showAddressForm ? 'Cancelar' : '+ Agregar Dirección'}
+          </button>
+        </div>
+
+        {addressMsg.text && (
+          <div
+            role="status"
+            className={`p-4 rounded-2xl text-sm font-semibold border ${
+              addressMsg.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-red-50 border-red-200 text-red-800'
+            }`}
+          >
+            {addressMsg.text}
+          </div>
+        )}
+
+        {showAddressForm && (
+          <form
+            onSubmit={handleAddressSubmit}
+            className="bg-marca-crema/50 border border-marca-primario/20 rounded-2xl p-5 sm:p-6 space-y-4"
+          >
+            <h3 className="text-base font-corporativa font-black text-marca-negro">
+              {editingAddressId ? 'Editar Dirección Guardada' : 'Nueva Dirección de Entrega'}
+            </h3>
+
+            {/* Selector de etiqueta: Casa / Oficina / Otro */}
+            <div className="space-y-1.5">
+              <span className="text-xs font-bold uppercase tracking-wide text-marca-gris block">
+                Tipo de ubicación
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {ETIQUETAS_DIRECCION.map((tag) => {
+                  const selected = addressForm.etiqueta === tag;
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => setAddressForm((p) => ({ ...p, etiqueta: tag }))}
+                      aria-pressed={selected}
+                      className={`min-h-[48px] min-w-[88px] px-4 py-2 rounded-xl font-corporativa font-black text-xs uppercase tracking-wider border-2 transition-all focus:outline-none focus:ring-2 focus:ring-marca-primario ${
+                        selected
+                          ? 'bg-marca-primario text-white border-marca-primario shadow-sm'
+                          : 'bg-white text-marca-negro border-zinc-200 hover:border-marca-primario/40'
+                      }`}
+                    >
+                      {tag}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="dir-alias" className="text-xs font-bold uppercase tracking-wide text-marca-gris">
+                  Alias opcional
+                </label>
+                <input
+                  id="dir-alias"
+                  type="text"
+                  maxLength={60}
+                  value={addressForm.alias}
+                  onChange={(e) => setAddressForm((p) => ({ ...p, alias: e.target.value }))}
+                  placeholder="Ej: Apto Norte / Sede Centro"
+                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-zinc-200 bg-white text-sm text-marca-negro focus:outline-none focus:ring-2 focus:ring-marca-primario"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="dir-destinatario" className="text-xs font-bold uppercase tracking-wide text-marca-gris">
+                  Quien recibe *
+                </label>
+                <input
+                  id="dir-destinatario"
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={150}
+                  value={addressForm.nombre_destinatario}
+                  onChange={(e) =>
+                    setAddressForm((p) => ({ ...p, nombre_destinatario: e.target.value }))
+                  }
+                  placeholder="Nombre completo"
+                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-zinc-200 bg-white text-sm text-marca-negro focus:outline-none focus:ring-2 focus:ring-marca-primario"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="dir-telefono" className="text-xs font-bold uppercase tracking-wide text-marca-gris">
+                  Teléfono de entrega *
+                </label>
+                <input
+                  id="dir-telefono"
+                  type="tel"
+                  required
+                  minLength={7}
+                  maxLength={20}
+                  value={addressForm.telefono_contacto}
+                  onChange={(e) =>
+                    setAddressForm((p) => ({ ...p, telefono_contacto: e.target.value }))
+                  }
+                  placeholder="Ej: 3001234567"
+                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-zinc-200 bg-white text-sm text-marca-negro focus:outline-none focus:ring-2 focus:ring-marca-primario"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="dir-depto" className="text-xs font-bold uppercase tracking-wide text-marca-gris">
+                  Departamento *
+                </label>
+                <input
+                  id="dir-depto"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  value={addressForm.departamento}
+                  onChange={(e) => setAddressForm((p) => ({ ...p, departamento: e.target.value }))}
+                  placeholder="Ej: Antioquia / Cundinamarca"
+                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-zinc-200 bg-white text-sm text-marca-negro focus:outline-none focus:ring-2 focus:ring-marca-primario"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="dir-ciudad" className="text-xs font-bold uppercase tracking-wide text-marca-gris">
+                  Ciudad / Municipio *
+                </label>
+                <input
+                  id="dir-ciudad"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  value={addressForm.ciudad}
+                  onChange={(e) => setAddressForm((p) => ({ ...p, ciudad: e.target.value }))}
+                  placeholder="Ej: Medellín / Bogotá"
+                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-zinc-200 bg-white text-sm text-marca-negro focus:outline-none focus:ring-2 focus:ring-marca-primario"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="dir-linea" className="text-xs font-bold uppercase tracking-wide text-marca-gris">
+                  Dirección exacta *
+                </label>
+                <input
+                  id="dir-linea"
+                  type="text"
+                  required
+                  minLength={5}
+                  maxLength={200}
+                  value={addressForm.direccion_linea}
+                  onChange={(e) =>
+                    setAddressForm((p) => ({ ...p, direccion_linea: e.target.value }))
+                  }
+                  placeholder="Ej: Calle 100 # 19-61"
+                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-zinc-200 bg-white text-sm text-marca-negro focus:outline-none focus:ring-2 focus:ring-marca-primario"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="dir-ref" className="text-xs font-bold uppercase tracking-wide text-marca-gris">
+                  Apto / Oficina / Referencia
+                </label>
+                <input
+                  id="dir-ref"
+                  type="text"
+                  maxLength={150}
+                  value={addressForm.referencia}
+                  onChange={(e) => setAddressForm((p) => ({ ...p, referencia: e.target.value }))}
+                  placeholder="Ej: Torre 2 Apto 402, portería norte"
+                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-zinc-200 bg-white text-sm text-marca-negro focus:outline-none focus:ring-2 focus:ring-marca-primario"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 px-4 py-1 rounded-xl bg-white border border-zinc-200 min-h-[48px]">
+              <input
+                id="dir-principal"
+                type="checkbox"
+                checked={addressForm.es_principal}
+                onChange={(e) =>
+                  setAddressForm((p) => ({ ...p, es_principal: e.target.checked }))
+                }
+                className="h-5 w-5 shrink-0 cursor-pointer accent-marca-primario rounded border-zinc-300"
+              />
+              <label
+                htmlFor="dir-principal"
+                className="text-sm text-marca-negro font-semibold cursor-pointer select-none min-h-[48px] flex items-center flex-1"
+              >
+                Establecer como mi dirección principal predeterminada
+              </label>
+            </div>
+
+            <div className="flex flex-col sm:flex-row justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddressForm(false);
+                  setEditingAddressId(null);
+                }}
+                className="min-h-[48px] min-w-[48px] px-5 py-2.5 rounded-xl bg-white border border-zinc-200 text-marca-gris hover:text-marca-negro font-corporativa font-bold text-xs uppercase tracking-wider"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={addressSaving}
+                className="min-h-[48px] min-w-[48px] px-6 py-2.5 rounded-xl bg-marca-primario hover:bg-indigo-600 disabled:opacity-50 text-white font-corporativa font-black text-xs uppercase tracking-wider shadow-md"
+              >
+                {addressSaving
+                  ? 'Guardando...'
+                  : editingAddressId
+                    ? 'Guardar Cambios'
+                    : 'Guardar Dirección'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {addressesLoading ? (
+          <p className="text-sm text-marca-gris py-6 text-center font-medium">
+            Cargando tu libreta de direcciones...
+          </p>
+        ) : addresses.length === 0 ? (
+          <div className="text-center py-8 px-4 rounded-2xl bg-marca-crema/40 border border-zinc-100 space-y-2">
+            <p className="text-sm font-bold text-marca-negro">
+              Aún no tienes direcciones guardadas.
+            </p>
+            <p className="text-xs text-marca-gris">
+              Agrega tu dirección de Casa u Oficina para agilizar tus compras futuras.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {addresses.map((addr) => {
+              const busy = addressActionId === addr.id_direccion;
+              return (
+                <article
+                  key={addr.id_direccion}
+                  className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-all ${
+                    addr.es_principal
+                      ? 'border-marca-primario bg-marca-primario/[0.03] ring-2 ring-marca-primario/10'
+                      : 'border-zinc-200 bg-marca-crema/30 hover:bg-white'
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-corporativa font-black uppercase tracking-wider border ${getTagBadgeClasses(
+                            addr.etiqueta
+                          )}`}
+                        >
+                          {addr.etiqueta}
+                        </span>
+                        {addr.alias && (
+                          <span className="text-sm font-corporativa font-black text-marca-negro">
+                            {addr.alias}
+                          </span>
+                        )}
+                      </div>
+
+                      {addr.es_principal && (
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-700 text-white text-[11px] font-corporativa font-black uppercase tracking-wider">
+                          ★ Principal
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-sm font-bold text-marca-negro leading-snug">
+                      {addr.direccion_formateada || addr.direccion_linea}
+                    </p>
+                    <p className="text-xs text-marca-gris font-medium">
+                      Recibe: <strong className="text-marca-negro">{addr.nombre_destinatario}</strong> · Tel.{' '}
+                      {addr.telefono_contacto}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center flex-wrap gap-2 pt-3 border-t border-zinc-200/70">
+                    {!addr.es_principal && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleSetPrincipal(addr.id_direccion)}
+                        className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-3.5 py-2 rounded-xl bg-white border border-marca-primario/30 text-marca-primario hover:bg-marca-primario hover:text-white font-corporativa font-bold text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-marca-primario"
+                      >
+                        Hacer Principal
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => openEditAddressForm(addr)}
+                      className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-3.5 py-2 rounded-xl bg-white border border-zinc-200 text-marca-negro hover:border-marca-primario hover:text-marca-primario font-corporativa font-bold text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-marca-primario"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleDeleteAddress(addr.id_direccion)}
+                      className="inline-flex items-center justify-center min-h-[48px] min-w-[48px] px-3.5 py-2 rounded-xl bg-white border border-red-200 text-red-700 hover:bg-red-50 font-corporativa font-bold text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 ml-auto"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         )}
       </section>
 
@@ -340,7 +862,7 @@ export default function AccountPage() {
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="acc-direccion" className="text-xs font-bold uppercase tracking-wide text-marca-gris">
-                Dirección de Envío
+                Dirección Principal Sincronizada
               </label>
               <input
                 id="acc-direccion"

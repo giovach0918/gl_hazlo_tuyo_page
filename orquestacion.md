@@ -66,7 +66,8 @@ gl_hazlo_tuyo_page/
 ├── database/                         # Scripts SQL idempotentes y versionados para MySQL `gl_hazlo_tuyo`
 │   ├── 00_schema_base_gl_hazlo_tuyo.sql
 │   ├── 01_migracion_gl_hazlo_tuyo.sql
-│   └── 02_seed_gl_hazlo_tuyo.sql
+│   ├── 02_seed_gl_hazlo_tuyo.sql
+│   └── 03_migracion_seguridad_operacion.sql
 │
 ├── backend/                          # API REST Node.js + Express + MySQL2
 │   ├── .env.example                  # Plantilla segura de variables (sin secretos reales)
@@ -83,13 +84,15 @@ gl_hazlo_tuyo_page/
 │       │   ├── env.js                # Validación centralizada de variables de entorno
 │       │   └── swagger.js            # Configuración OpenAPI 3.0 (/api-docs)
 │       ├── middlewares/
-│       │   ├── auth.middleware.js         # Exige JWT válido (rutas privadas)
-│       │   ├── optionalAuth.middleware.js # Adjunta req.user si hay JWT, permite invitados si no
-│       │   ├── role.middleware.js         # Valida rol ('admin')
+│       │   ├── auth.middleware.js         # Exige JWT válido y cuenta `activo = TRUE` en MySQL
+│       │   ├── optionalAuth.middleware.js # Adjunta req.user activo si hay JWT, permite invitados si no
+│       │   ├── role.middleware.js         # Valida roles ('admin', 'despachador', 'cliente')
+│       │   ├── rateLimit.middleware.js    # Anti-fuerza bruta por IP (HTTP 429 + Retry-After)
 │       │   └── error.middleware.js        # Manejador centralizado de errores + AppError
 │       ├── models/                   # SOLO consultas SQL parametrizadas (cero lógica HTTP)
 │       │   ├── categoria.model.js
 │       │   ├── cliente.model.js
+│       │   ├── direccion.model.js
 │       │   ├── producto.model.js
 │       │   ├── cupon.model.js
 │       │   ├── pedido.model.js
@@ -97,6 +100,7 @@ gl_hazlo_tuyo_page/
 │       ├── services/                 # Reglas de negocio, transacciones SQL y cálculos de servidor
 │       │   ├── auth.service.js
 │       │   ├── cliente.service.js
+│       │   ├── direccion.service.js
 │       │   ├── categoria.service.js
 │       │   ├── producto.service.js
 │       │   ├── cupon.service.js
@@ -105,6 +109,7 @@ gl_hazlo_tuyo_page/
 │       ├── controllers/              # SOLO capa HTTP (extrae req, llama service, responde JSON)
 │       │   ├── auth.controller.js
 │       │   ├── cliente.controller.js
+│       │   ├── direccion.controller.js
 │       │   ├── categoria.controller.js
 │       │   ├── producto.controller.js
 │       │   ├── cupon.controller.js
@@ -139,7 +144,8 @@ gl_hazlo_tuyo_page/
         ├── index.css
         ├── components/
         │   ├── index.js
-        │   ├── common/               # Navbar, Footer, WhatsAppButton, Button
+        │   ├── common/               # Navbar, Footer, WhatsAppButton, Button, ProtectedRoute
+        │   ├── admin/                # AdminOrdersTab, AdminCatalogTab, AdminUsersTab
         │   ├── cart/                 # CartDrawer, CartItem
         │   ├── home/                 # HeroBanner, CategoryCarousel, ProductCarousel, VideoSection, TestimonialsSection
         │   └── product/              # ProductCard, ProductGallery, VariantSelector
@@ -164,8 +170,10 @@ gl_hazlo_tuyo_page/
         │   ├── AdminProducts.jsx     # /admin (protegido para rol admin)
         │   └── NotFoundPage.jsx      # Ruta comodín 404 (*)
         ├── services/
-        │   ├── apiClient.js          # Fetch centralizado con inyección automática de Bearer token
-        │   ├── authService.js        # /api/auth/* y /api/clientes/*
+        │   ├── apiClient.js          # Fetch centralizado con Bearer token + revocación 401/403
+        │   ├── authService.js        # /api/auth/* y /api/clientes/{perfil,password}
+        │   ├── addressService.js     # /api/clientes/direcciones/*
+        │   ├── clientService.js      # /api/clientes/* (admin: suspensión, rol, desbloqueo)
         │   ├── productService.js     # /api/productos
         │   ├── categoryService.js    # /api/categorias
         │   ├── couponService.js      # /api/cupones

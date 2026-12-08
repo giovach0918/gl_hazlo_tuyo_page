@@ -3,7 +3,11 @@ const { sanitizeCliente } = require('./auth.service');
 const { comparePassword, hashPassword } = require('../utils/password.util');
 const { AppError } = require('../middlewares/error.middleware');
 
+const ROLES_PERMITIDOS = ['cliente', 'admin', 'despachador'];
+
 const clienteService = {
+  ROLES_PERMITIDOS,
+
   async getProfile(idCliente) {
     const record = await clienteModel.findById(idCliente);
     if (!record) {
@@ -107,6 +111,118 @@ const clienteService = {
   async listAll() {
     const rows = await clienteModel.findAll();
     return rows.map(sanitizeCliente);
+  },
+
+  /**
+   * Suspende o reactiva una cuenta sin eliminar jamás su registro ni su historial de pedidos.
+   */
+  async updateAccountStatus(targetIdRaw, payload = {}, adminUser = null) {
+    const targetId = Number(targetIdRaw);
+    if (!Number.isInteger(targetId) || targetId <= 0) {
+      throw new AppError('ID de cliente inválido.', 400);
+    }
+
+    if (typeof payload.activo !== 'boolean') {
+      throw new AppError('El campo booleano "activo" es obligatorio (true o false).', 400);
+    }
+
+    const motivo =
+      payload.motivo_suspension !== undefined && payload.motivo_suspension !== null
+        ? String(payload.motivo_suspension).trim() || null
+        : null;
+
+    if (motivo && motivo.length > 255) {
+      throw new AppError('El motivo de suspensión no puede exceder los 255 caracteres.', 400);
+    }
+
+    const target = await clienteModel.findById(targetId);
+    if (!target) {
+      throw new AppError('Cliente no encontrado.', 404);
+    }
+
+    if (!payload.activo) {
+      if (adminUser && Number(adminUser.id_cliente) === targetId) {
+        throw new AppError('No puedes suspender tu propia cuenta activa.', 409);
+      }
+
+      if (target.rol === 'admin') {
+        const remainingAdmins = await clienteModel.countActiveAdminsExcluding(targetId);
+        if (remainingAdmins < 1) {
+          throw new AppError(
+            'No se puede suspender al único administrador activo del sistema.',
+            409
+          );
+        }
+      }
+    }
+
+    await clienteModel.updateAccountStatus(targetId, {
+      activo: payload.activo,
+      motivo_suspension: payload.activo ? null : motivo,
+    });
+
+    const updated = await clienteModel.findById(targetId);
+    return sanitizeCliente(updated);
+  },
+
+  /**
+   * Asigna o cambia el rol operativo de una cuenta ('cliente' | 'despachador' | 'admin').
+   */
+  async updateRole(targetIdRaw, payload = {}, adminUser = null) {
+    const targetId = Number(targetIdRaw);
+    if (!Number.isInteger(targetId) || targetId <= 0) {
+      throw new AppError('ID de cliente inválido.', 400);
+    }
+
+    const nuevoRol = String(payload.rol || '').trim().toLowerCase();
+    if (!ROLES_PERMITIDOS.includes(nuevoRol)) {
+      throw new AppError(
+        `Rol inválido. Valores permitidos: ${ROLES_PERMITIDOS.join(', ')}.`,
+        400
+      );
+    }
+
+    const target = await clienteModel.findById(targetId);
+    if (!target) {
+      throw new AppError('Cliente no encontrado.', 404);
+    }
+
+    if (target.rol === 'admin' && nuevoRol !== 'admin') {
+      if (adminUser && Number(adminUser.id_cliente) === targetId) {
+        throw new AppError('No puedes retirarte a ti mismo el rol de administrador.', 409);
+      }
+
+      const remainingAdmins = await clienteModel.countActiveAdminsExcluding(targetId);
+      if (remainingAdmins < 1) {
+        throw new AppError(
+          'El sistema debe conservar al menos un administrador activo.',
+          409
+        );
+      }
+    }
+
+    await clienteModel.updateRole(targetId, nuevoRol);
+    const updated = await clienteModel.findById(targetId);
+    return sanitizeCliente(updated);
+  },
+
+  /**
+   * Desbloquea manualmente una cuenta bloqueada por intentos fallidos de inicio de sesión.
+   */
+  async unlockLogin(targetIdRaw) {
+    const targetId = Number(targetIdRaw);
+    if (!Number.isInteger(targetId) || targetId <= 0) {
+      throw new AppError('ID de cliente inválido.', 400);
+    }
+
+    const target = await clienteModel.findById(targetId);
+    if (!target) {
+      throw new AppError('Cliente no encontrado.', 404);
+    }
+
+    await clienteModel.resetLoginAttempts(targetId);
+    const updated = await clienteModel.findById(targetId);
+    return sanitizeCliente(updated);
   },
 };
 

@@ -42,6 +42,53 @@ export const couponService = {
       body,
     });
   },
+
+  /**
+   * Lista todos los cupones del sistema incluyendo métricas de uso (Admin: GET /api/cupones).
+   * @returns {Promise<Array<Object>>}
+   */
+  async getAllCoupons() {
+    const data = await apiClient('/cupones', {
+      method: 'GET',
+    });
+    return Array.isArray(data) ? data : [];
+  },
+
+  /**
+   * Crea un nuevo cupón promocional (Admin: POST /api/cupones).
+   * @param {Object} payload
+   * @returns {Promise<Object>}
+   */
+  async createCoupon(payload) {
+    return apiClient('/cupones', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  /**
+   * Actualiza un cupón existente por ID (Admin: PUT /api/cupones/:id).
+   * @param {number|string} idCupon
+   * @param {Object} payload
+   * @returns {Promise<Object>}
+   */
+  async updateCoupon(idCupon, payload) {
+    return apiClient(`/cupones/${encodeURIComponent(idCupon)}`, {
+      method: 'PUT',
+      body: payload,
+    });
+  },
+
+  /**
+   * Elimina un cupón por ID (Admin: DELETE /api/cupones/:id).
+   * @param {number|string} idCupon
+   * @returns {Promise<Object>}
+   */
+  async deleteCoupon(idCupon) {
+    return apiClient(`/cupones/${encodeURIComponent(idCupon)}`, {
+      method: 'DELETE',
+    });
+  },
 };
 
 export default couponService;

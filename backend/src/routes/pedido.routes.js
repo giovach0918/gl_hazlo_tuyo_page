@@ -13,11 +13,16 @@ router.get('/mis-pedidos', authMiddleware, pedidoController.listMyOrders);
 // Creación transaccional (soporta tanto invitado como cliente autenticado con JWT)
 router.post('/', optionalAuthMiddleware, pedidoController.create);
 
-// Listado global y actualización de estado (solo admin)
-router.get('/', authMiddleware, requireRole('admin'), pedidoController.listAll);
-router.patch('/:id/estado', authMiddleware, requireRole('admin'), pedidoController.updateStatus);
+// Listado global y actualización logística de estado (admin y despachador)
+router.get('/', authMiddleware, requireRole('admin', 'despachador'), pedidoController.listAll);
+router.patch(
+  '/:id/estado',
+  authMiddleware,
+  requireRole('admin', 'despachador'),
+  pedidoController.updateStatus
+);
 
-// Detalle individual de pedido (propietario o admin)
+// Detalle individual de pedido (propietario, admin o despachador)
 router.get('/:id', authMiddleware, pedidoController.getById);
 
 module.exports = router;

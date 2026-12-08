@@ -133,6 +133,44 @@ export const categoryService = {
   async getCategoryById(id, options = true) {
     return this.getCategoryBySlug(id, options);
   },
+
+  /**
+   * Crea una nueva categoría (Admin: POST /api/categorias).
+   * @param {Object} payload
+   * @returns {Promise<Object>}
+   */
+  async createCategory(payload) {
+    const data = await apiClient('/categorias', {
+      method: 'POST',
+      body: payload,
+    });
+    return mapCategoryFromApi(data);
+  },
+
+  /**
+   * Actualiza una categoría por ID (Admin: PUT /api/categorias/:id).
+   * @param {number|string} idCategoria
+   * @param {Object} payload
+   * @returns {Promise<Object>}
+   */
+  async updateCategory(idCategoria, payload) {
+    const data = await apiClient(`/categorias/${encodeURIComponent(idCategoria)}`, {
+      method: 'PUT',
+      body: payload,
+    });
+    return mapCategoryFromApi(data);
+  },
+
+  /**
+   * Elimina una categoría sin productos asociados (Admin: DELETE /api/categorias/:id).
+   * @param {number|string} idCategoria
+   * @returns {Promise<Object>}
+   */
+  async deleteCategory(idCategoria) {
+    return apiClient(`/categorias/${encodeURIComponent(idCategoria)}`, {
+      method: 'DELETE',
+    });
+  },
 };
 
 export default categoryService;

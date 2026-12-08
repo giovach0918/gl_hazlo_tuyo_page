@@ -47,7 +47,7 @@ export const AuthProvider = ({ children }) => {
       setUser(profile);
       return profile;
     } catch (err) {
-      if (err?.status === 401 || err?.status === 404) {
+      if (err?.status === 401 || err?.status === 403 || err?.status === 404) {
         clearSessionState();
       }
       throw err;
@@ -77,8 +77,8 @@ export const AuthProvider = ({ children }) => {
         }
       } catch (err) {
         if (isMounted) {
-          // Si el token expiró, es inválido o el usuario no existe, limpiar sesión segura
-          if (err?.status === 401 || err?.status === 404) {
+          // Si el token expiró, la cuenta fue suspendida o el usuario no existe, limpiar sesión segura
+          if (err?.status === 401 || err?.status === 403 || err?.status === 404) {
             clearSessionState();
           } else {
             console.warn('[AuthContext] No fue posible verificar la sesión al iniciar:', err?.message);

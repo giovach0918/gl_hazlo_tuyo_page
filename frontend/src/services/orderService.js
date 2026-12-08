@@ -64,6 +64,37 @@ export const orderService = {
       method: 'GET',
     });
   },
+
+  /**
+   * Obtiene el listado global de pedidos con filtro opcional por estado (Admin o Despachador: GET /api/pedidos).
+   *
+   * @param {{ estado?: string }} [filters={}]
+   * @returns {Promise<Array<Object>>}
+   */
+  async getAllOrders({ estado } = {}) {
+    const params = new URLSearchParams();
+    if (estado && String(estado).trim() !== '' && estado !== 'Todos') {
+      params.append('estado', String(estado).trim());
+    }
+    const qs = params.toString();
+    const endpoint = qs ? `/pedidos?${qs}` : '/pedidos';
+    const data = await apiClient(endpoint, { method: 'GET' });
+    return Array.isArray(data) ? data : [];
+  },
+
+  /**
+   * Actualiza el estado logístico de un pedido (Admin o Despachador: PATCH /api/pedidos/:id/estado).
+   *
+   * @param {number|string} idPedido
+   * @param {string} estado
+   * @returns {Promise<Object>}
+   */
+  async updateOrderStatus(idPedido, estado) {
+    return apiClient(`/pedidos/${encodeURIComponent(idPedido)}/estado`, {
+      method: 'PATCH',
+      body: { estado },
+    });
+  },
 };
 
 export default orderService;

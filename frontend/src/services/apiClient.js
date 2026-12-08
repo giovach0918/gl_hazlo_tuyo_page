@@ -12,8 +12,26 @@ const API_BASE_URL =
   '/api';
 
 export const AUTH_TOKEN_STORAGE_KEY = 'gl_hazlo_tuyo_auth_token';
+export const AUTH_FLASH_STORAGE_KEY = 'gl_hazlo_tuyo_auth_flash';
 
 const unauthorizedListeners = new Set();
+
+/**
+ * Consume (lee y borra) un aviso temporal de sesión revocada o suspendida.
+ * @returns {string|null}
+ */
+export function consumeAuthFlashMessage() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const msg = window.sessionStorage.getItem(AUTH_FLASH_STORAGE_KEY);
+    if (msg) {
+      window.sessionStorage.removeItem(AUTH_FLASH_STORAGE_KEY);
+    }
+    return msg || null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Obtiene el token JWT almacenado en localStorage de forma segura.
@@ -213,16 +231,28 @@ export async function apiClient(endpoint, options = {}) {
         `Error HTTP ${response.status}: ${response.statusText}`;
       const errorList = payload && Array.isArray(payload.errors) ? payload.errors : [];
 
+      const isSuspendedAccount403 =
+        response.status === 403 &&
+        String(errorMessage || '').toLowerCase().includes('suspendida');
+
       if (
-        response.status === 401 &&
+        (response.status === 401 || isSuspendedAccount403) &&
         hasActiveSession &&
         !skipAuthCleanup &&
         !isPasswordValidation401(endpoint, errorMessage)
       ) {
+        if (isSuspendedAccount403 && typeof window !== 'undefined') {
+          try {
+            window.sessionStorage.setItem(AUTH_FLASH_STORAGE_KEY, errorMessage);
+          } catch {
+            // Ignorar si sessionStorage no está disponible
+          }
+        }
         notifyUnauthorizedSession({
           status: response.status,
           message: errorMessage,
           endpoint,
+          suspended: isSuspendedAccount403,
         });
       }
 

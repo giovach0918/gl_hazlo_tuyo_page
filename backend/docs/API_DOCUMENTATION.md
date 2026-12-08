@@ -45,18 +45,26 @@ Todos los endpoints devuelven un objeto JSON uniforme y convierten todos los cam
 ### Autenticación (`/api/auth`)
 | Método | Ruta | Auth | Descripción |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/registro` | Público | Ruta oficial de registro (`rol = 'cliente'`, `descuento_bienvenida_usado = false`) y devuelve `{ token, cliente }`. *(Alias temporal: `POST /api/auth/register`)* |
-| `POST` | `/api/auth/login` | Público | Autentica con `{ correo, password }` y devuelve `{ token, cliente }`. |
-| `GET` | `/api/auth/perfil` | `Bearer JWT` | Ruta oficial que obtiene el perfil actualizado del usuario autenticado (incluyendo `descuento_bienvenida_usado: true/false`). *(Alias temporal: `GET /api/auth/me`)* |
+| `POST` | `/api/auth/registro` | Público (Rate-Limit IP) | Ruta oficial de registro (`rol = 'cliente'`, `activo = true`, `descuento_bienvenida_usado = false`), crea dirección principal `'Casa'` si se envía `direccion` y devuelve `{ token, cliente }`. *(Alias temporal: `POST /api/auth/register`)* |
+| `POST` | `/api/auth/login` | Público (Rate-Limit IP + Lockout 5 intentos) | Autentica con `{ correo, password }` y devuelve `{ token, cliente }`. Rechaza cuentas suspendidas (`403`) y bloquea temporalmente por 15 min tras 5 fallos (`429`). |
+| `GET` | `/api/auth/perfil` | `Bearer JWT` | Ruta oficial que obtiene el perfil actualizado del usuario autenticado (verificando en tiempo real `activo = true` y `rol`). *(Alias temporal: `GET /api/auth/me`)* |
 
-### Clientes (`/api/clientes`)
+### Clientes y Libreta de Direcciones (`/api/clientes`)
 | Método | Ruta | Auth | Descripción |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/clientes/perfil` | `Bearer JWT` | Consulta el perfil del cliente autenticado y su beneficio de bienvenida. |
 | `PUT` | `/api/clientes/perfil` | `Bearer JWT` | Actualiza `nombres`, `apellidos`, `telefono`, `direccion`, `acepta_novedades`. |
 | `PUT` | `/api/clientes/password` | `Bearer JWT` | Cambia la contraseña validando `password_actual` y aplicando `bcrypt` (`salt rounds = 10`). |
 | `GET` | `/api/clientes/mis-pedidos` | `Bearer JWT` | Lista el historial de pedidos del cliente autenticado con sus ítems. |
-| `GET` | `/api/clientes` | `Admin JWT` | Lista todos los clientes registrados (sin `password_hash`). |
+| `GET` | `/api/clientes/direcciones` | `Bearer JWT` | Lista la libreta multi-dirección del cliente (`Casa`, `Oficina`, `Otro`) ordenada por `es_principal`. |
+| `POST` | `/api/clientes/direcciones` | `Bearer JWT` | Crea una dirección guardada (máx. 10 por cliente) y sincroniza la principal. |
+| `PUT` | `/api/clientes/direcciones/:idDireccion` | `Bearer JWT` | Edita una dirección propia del cliente autenticado. |
+| `PATCH` | `/api/clientes/direcciones/:idDireccion/principal` | `Bearer JWT` | Marca una dirección propia como `es_principal = true`. |
+| `DELETE` | `/api/clientes/direcciones/:idDireccion` | `Bearer JWT` | Elimina una dirección propia (si era principal, promueve automáticamente la siguiente). |
+| `GET` | `/api/clientes` | `Admin JWT` | Lista todas las cuentas registradas con su estado (`activo`, `rol`, `login_bloqueado`) sin `password_hash`. |
+| `PATCH` | `/api/clientes/:id/estado` | `Admin JWT` | Suspende (`activo: false`, `motivo_suspension`) o reactiva (`activo: true`) una cuenta **sin perder su historial de pedidos**, revocando de inmediato el acceso de cualquier JWT emitido previamente. |
+| `PATCH` | `/api/clientes/:id/rol` | `Admin JWT` | Asigna rol `cliente`, `despachador` o `admin` (con protección del último administrador activo). |
+| `PATCH` | `/api/clientes/:id/desbloquear-login` | `Admin JWT` | Restablece el contador `intentos_fallidos_login` y `bloqueado_hasta` de una cuenta bloqueada. |
 
 ### Categorías (`/api/categorias`)
 | Método | Ruta | Auth | Descripción |
@@ -91,12 +99,12 @@ Todos los endpoints devuelven un objeto JSON uniforme y convierten todos los cam
 ### Pedidos (`/api/pedidos`)
 | Método | Ruta | Auth | Descripción |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/pedidos` | Opcional (`Bearer`) | Crea un pedido transaccional (`SELECT ... FOR UPDATE`), valida y descuenta stock, calcula descuentos y genera `codigo_guia` (`GL-XXXXXX`). |
+| `POST` | `/api/pedidos` | Opcional (`Bearer`) | Crea un pedido transaccional (`SELECT ... FOR UPDATE`), acepta `id_direccion` opcional para clientes autenticados, valida y descuenta stock, calcula descuentos y genera `codigo_guia` (`GL-XXXXXX`). |
 | `GET` | `/api/pedidos/rastreo/:codigoGuia` | Público | Consulta estado logístico, resumen e historial del pedido por guía sin exponer PII sensible. |
 | `GET` | `/api/pedidos/mis-pedidos` | `Bearer JWT` | Historial de pedidos del cliente autenticado. |
-| `GET` | `/api/pedidos/:id` | `Bearer JWT` | Detalle completo de un pedido (solo propietario o `admin`). |
-| `GET` | `/api/pedidos` | `Admin JWT` | Lista global de pedidos (soporta `?estado=Pendiente`). |
-| `PATCH` | `/api/pedidos/:id/estado` | `Admin JWT` | Cambia estado (`Pendiente`, `Confirmado`, `En Preparación`, `Enviado`, `Entregado`, `Cancelado`; si pasa a `Cancelado`, restaura stock). |
+| `GET` | `/api/pedidos/:id` | `Bearer JWT` | Detalle completo de un pedido (propietario, `admin` o `despachador`). |
+| `GET` | `/api/pedidos` | `Admin / Despachador JWT` | Lista global de pedidos (soporta `?estado=Pendiente`). |
+| `PATCH` | `/api/pedidos/:id/estado` | `Admin / Despachador JWT` | Avanza estado logístico (`Pendiente`, `Confirmado`, `En Preparación`, `Enviado`, `Entregado`). El paso a `Cancelado` (con reversión de stock) es exclusivo de `admin`. |
 
 ### Newsletter (`/api/newsletter`)
 | Método | Ruta | Auth | Descripción |

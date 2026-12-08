@@ -67,6 +67,50 @@ const clienteController = {
       return next(err);
     }
   },
+
+  async updateAccountStatus(req, res, next) {
+    try {
+      const updated = await clienteService.updateAccountStatus(
+        req.params.id,
+        req.body,
+        req.user
+      );
+      const accion = updated.activo ? 'reactivada' : 'suspendida';
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: `Cuenta de ${updated.correo} ${accion} exitosamente (historial preservado).`,
+        data: updated,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async updateRole(req, res, next) {
+    try {
+      const updated = await clienteService.updateRole(req.params.id, req.body, req.user);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: `Rol de ${updated.correo} actualizado a "${updated.rol}".`,
+        data: updated,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async unlockLogin(req, res, next) {
+    try {
+      const updated = await clienteService.unlockLogin(req.params.id);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: `Bloqueo temporal de inicio de sesión restablecido para ${updated.correo}.`,
+        data: updated,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
 };
 
 module.exports = clienteController;

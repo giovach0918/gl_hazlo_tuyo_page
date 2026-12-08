@@ -8,8 +8,12 @@ Evolucionada a una arquitectura **Monorepo Full-Stack** que conecta una **SPA en
 
 ## 🌟 Funcionalidades Destacadas
 
-* ⚛️ **Frontend React SPA (`frontend/`):** Navegación instantánea (`react-router-dom` v6), componentes atómicos (`common`, `cart`, `home`, `product`), diseño Mobile-First con áreas táctiles ≥ 48×48 px (WCAG 2.2) y proxy `/api` integrado en Vite.
-* 🔐 **Autenticación y Seguridad (`bcrypt` + JWT):** Registro, inicio de sesión, edición de perfil y cambio de contraseña con hashes `bcryptjs` (cost ≥ 10), cabeceras HTTP seguras (`helmet`), CORS por lista blanca y cero exposición de `password_hash`.
+* ⚛️ **Frontend React SPA (`frontend/`):** Navegación instantánea (`react-router-dom` v6), guardas declarativas de rutas por rol (`ProtectedRoute`), componentes atómicos (`common`, `admin`, `cart`, `home`, `product`), diseño Mobile-First con áreas táctiles ≥ 48×48 px (WCAG 2.2) y proxy `/api` integrado en Vite.
+* 🔐 **Seguridad Avanzada (`bcrypt` + JWT + Anti-Fuerza Bruta + Suspensión en Vivo):**
+  * Contraseñas con `bcryptjs` (cost ≥ 10), limitador por IP (`HTTP 429`) y bloqueo temporal de cuenta por 15 min tras 5 intentos fallidos de login (con desbloqueo desde `/admin`).
+  * **Suspensión de cuentas sin pérdida de historial:** Revoca al instante tokens JWT activos (`activo = FALSE` validado en BD en cada petición) conservando intactos todos los pedidos históricos.
+  * **Control RBAC de 3 roles (`cliente` · `despachador` · `admin`):** Rol logístico `despachador` con acceso exclusivo al tablero de preparación y envío de pedidos, y Centro Operativo `/admin` 100 % conectado a MySQL.
+* 📍 **Libreta Multi-Dirección (`Casa` / `Oficina` / `Otro`):** Hasta 10 direcciones estructuradas por cliente con dirección principal sincronizada y selector en un toque durante el checkout.
 * 🛒 **Checkout Híbrido (Invitado o Cliente Registrado):**
   * **Compra como Invitado (`id_cliente = NULL`):** Compra rápida ingresando solo datos de envío, sin registro obligatorio.
   * **10 % OFF Automático en 1.ª Compra:** Exclusivo para clientes registrados (`descuento_bienvenida_usado = FALSE`), calculado y bloqueado en el servidor.
@@ -27,7 +31,7 @@ Evolucionada a una arquitectura **Monorepo Full-Stack** que conecta una **SPA en
 | **Frontend** | React 18.3 · Vite 5.4 · React Router DOM v6 · Tailwind CSS v3 |
 | **Estado Global Frontend** | `AuthContext` (JWT + perfil real) · `CartContext` (`useReducer` + `localStorage`) |
 | **Backend API REST** | Node.js · Express 4 · `mysql2/promise` · `helmet` · `cors` · `dotenv` |
-| **Seguridad** | `bcryptjs` (salt rounds ≥ 10) · `jsonwebtoken` (JWT) · Control de roles (`cliente` / `admin`) |
+| **Seguridad** | `bcryptjs` (salt rounds ≥ 10) · `jsonwebtoken` (JWT) · Rate-limit IP + Lockout login · RBAC (`cliente` / `despachador` / `admin`) |
 | **Base de Datos** | MySQL 8.4 (`InnoDB`, `utf8mb4_0900_ai_ci`) — esquema `gl_hazlo_tuyo` |
 | **Documentación API** | `swagger-jsdoc` · `swagger-ui-express` (`/api-docs`) · Postman v2.1 · Markdown + `.http` |
 
@@ -40,7 +44,8 @@ gl_hazlo_tuyo_page/
 ├── database/                              # Scripts SQL idempotentes y versionados (MySQL 8.4)
 │   ├── 00_schema_base_gl_hazlo_tuyo.sql   # Crea BD `gl_hazlo_tuyo` y las 5 tablas base desde cero
 │   ├── 01_migracion_gl_hazlo_tuyo.sql     # Evolución de tablas, FKs, CHECKs e índices
-│   └── 02_seed_gl_hazlo_tuyo.sql          # Seed idempotente: 4 categorías, 12 productos, cupones y admin
+│   ├── 02_seed_gl_hazlo_tuyo.sql          # Seed idempotente: 4 categorías, 12 productos, cupones y admin
+│   └── 03_migracion_seguridad_operacion.sql # Suspensión de cuentas, rol despachador, lockout login y `direccion_cliente`
 │
 ├── backend/                               # API REST Node.js + Express en capas estrictas
 │   ├── .env.example                       # Plantilla segura de variables de entorno
@@ -102,6 +107,9 @@ mysql -u root -p gl_hazlo_tuyo < database/01_migracion_gl_hazlo_tuyo.sql
 
 # 2.3 Cargar catálogo inicial (4 categorías, 12 productos, cupones de campaña y usuario admin)
 mysql -u root -p gl_hazlo_tuyo < database/02_seed_gl_hazlo_tuyo.sql
+
+# 2.4 Aplicar evolución Nivel 2 (suspensión sin pérdida, rol despachador, lockout login y libreta multi-dirección)
+mysql -u root -p gl_hazlo_tuyo < database/03_migracion_seguridad_operacion.sql
 ```
 
 ### 3. Configurar e iniciar el Backend (`backend/` en `:3000`)
@@ -134,11 +142,11 @@ npm run dev
 | :--- | :--- | :--- |
 | **Salud y Docs** | `GET /api/health` · `GET /api-docs` · `GET /api-docs.json` | Público |
 | **Autenticación** | `POST /api/auth/registro` · `POST /api/auth/login` · `GET /api/auth/perfil` | Público / JWT |
-| **Clientes** | `GET/PUT /api/clientes/perfil` · `PUT /api/clientes/password` · `GET /api/clientes/mis-pedidos` · `GET /api/clientes` | JWT / `admin` |
+| **Clientes y Direcciones** | `GET/PUT /api/clientes/perfil` · `PUT /api/clientes/password` · `CRUD /api/clientes/direcciones` · `GET /api/clientes` · `PATCH /api/clientes/:id/{estado,rol,desbloquear-login}` | JWT / `admin` |
 | **Categorías** | `GET /api/categorias` · `GET /api/categorias/:identificador` · `POST/PUT/DELETE /api/categorias` | Público / `admin` |
 | **Productos** | `GET /api/productos` · `GET /api/productos/slug/:slug` · `GET /api/productos/sku/:sku` · `POST/PUT/DELETE /api/productos` | Público / `admin` |
 | **Cupones** | `GET /api/cupones/activos` · `POST /api/cupones/validar` · `GET/POST/PUT/DELETE /api/cupones` | `optionalAuth` / `admin` |
-| **Pedidos** | `POST /api/pedidos` · `GET /api/pedidos/mis-pedidos` · `GET /api/pedidos/:id` · `GET /api/pedidos/rastreo/:codigoGuia` · `GET/PATCH /api/pedidos` | `optionalAuth` / JWT / Público / `admin` |
+| **Pedidos y Logística** | `POST /api/pedidos` · `GET /api/pedidos/mis-pedidos` · `GET /api/pedidos/:id` · `GET /api/pedidos/rastreo/:codigoGuia` · `GET/PATCH /api/pedidos` | `optionalAuth` / JWT / Público / `despachador` / `admin` |
 | **Newsletter** | `POST /api/newsletter/suscribir` · `POST /api/newsletter/desuscribir` · `GET /api/newsletter` | Público / `admin` |
 
 Consulta el detalle completo de parámetros, encabezados y respuestas JSON en [backend/docs/API_DOCUMENTATION.md](backend/docs/API_DOCUMENTATION.md) o importa directamente [backend/docs/postman_collection.json](backend/docs/postman_collection.json).

@@ -4,6 +4,7 @@ import { useCart } from '../hooks/useCart';
 import { useAuth } from '../hooks/useAuth';
 import { couponService } from '../services/couponService';
 import { orderService } from '../services/orderService';
+import { addressService } from '../services/addressService';
 import { formatCurrency } from '../utils/formatCurrency';
 
 /**
@@ -30,6 +31,14 @@ export default function CheckoutPage() {
     direccion_envio: '',
   });
 
+  // Libreta de direcciones guardadas (clientes autenticados)
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [selectedAddressId, setSelectedAddressId] = useState(null);
+  const [saveNewAddressToBook, setSaveNewAddressToBook] = useState(false);
+  const [newAddressTag, setNewAddressTag] = useState('Casa');
+  const [newAddressCity, setNewAddressCity] = useState('Bogotá');
+  const [newAddressDept, setNewAddressDept] = useState('Bogotá D.C.');
+
   // Cupones promocionales
   const [couponInput, setCouponInput] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
@@ -44,9 +53,16 @@ export default function CheckoutPage() {
 
   const welcomeAvailable = Boolean(isAuthenticated && user?.descuento_bienvenida_usado === false);
 
-  // Prellenar automáticamente datos de envío cuando el usuario está autenticado
+  // Prellenar automáticamente datos de envío y cargar libreta cuando el usuario está autenticado
   useEffect(() => {
-    if (!isAuthenticated || !user) return;
+    if (!isAuthenticated || !user) {
+      setSavedAddresses([]);
+      setSelectedAddressId(null);
+      return;
+    }
+
+    let isMounted = true;
+
     setShipping((prev) => ({
       nombre_destinatario:
         prev.nombre_destinatario || `${user.nombres || ''} ${user.apellidos || ''}`.trim(),
@@ -55,7 +71,50 @@ export default function CheckoutPage() {
       correo_contacto: prev.correo_contacto || user.correo || '',
       direccion_envio: prev.direccion_envio || user.direccion || '',
     }));
+
+    addressService
+      .getMyAddresses()
+      .then((list) => {
+        if (!isMounted || !Array.isArray(list)) return;
+        setSavedAddresses(list);
+        const principal = list.find((a) => a.es_principal) || list[0] || null;
+        if (principal) {
+          setSelectedAddressId(principal.id_direccion);
+          setShipping((prev) => ({
+            ...prev,
+            nombre_destinatario: principal.nombre_destinatario || prev.nombre_destinatario,
+            telefono_contacto: principal.telefono_contacto || prev.telefono_contacto,
+            direccion_envio: principal.direccion_formateada || principal.direccion_linea || prev.direccion_envio,
+          }));
+        }
+      })
+      .catch(() => {
+        // Silencioso: el formulario manual sigue operativo
+      });
+
+    return () => {
+      isMounted = false;
+    };
   }, [isAuthenticated, user]);
+
+  const handleSelectSavedAddress = (addr) => {
+    if (!addr) {
+      setSelectedAddressId('new');
+      setShipping((prev) => ({
+        ...prev,
+        direccion_envio: '',
+      }));
+      return;
+    }
+    setSelectedAddressId(addr.id_direccion);
+    setSaveNewAddressToBook(false);
+    setShipping((prev) => ({
+      ...prev,
+      nombre_destinatario: addr.nombre_destinatario || prev.nombre_destinatario,
+      telefono_contacto: addr.telefono_contacto || prev.telefono_contacto,
+      direccion_envio: addr.direccion_formateada || addr.direccion_linea || '',
+    }));
+  };
 
   // Resetear validación de cupón si cambia el subtotal del carrito
   useEffect(() => {
@@ -109,6 +168,9 @@ export default function CheckoutPage() {
 
   const handleShippingChange = (e) => {
     const { name, value } = e.target;
+    if (name === 'direccion_envio' && selectedAddressId && selectedAddressId !== 'new') {
+      setSelectedAddressId('new');
+    }
     setShipping((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -171,6 +233,35 @@ export default function CheckoutPage() {
     setSubmitting(true);
 
     try {
+      let resolvedIdDireccion =
+        isAuthenticated && selectedAddressId && selectedAddressId !== 'new'
+          ? Number(selectedAddressId)
+          : null;
+
+      if (
+        isAuthenticated &&
+        (!resolvedIdDireccion || selectedAddressId === 'new') &&
+        saveNewAddressToBook &&
+        shipping.direccion_envio.trim().length >= 5
+      ) {
+        try {
+          const createdAddr = await addressService.createAddress({
+            etiqueta: newAddressTag,
+            nombre_destinatario: shipping.nombre_destinatario.trim(),
+            telefono_contacto: shipping.telefono_contacto.trim(),
+            departamento: newAddressDept.trim() || 'Colombia',
+            ciudad: newAddressCity.trim() || 'Principal',
+            direccion_linea: shipping.direccion_envio.trim().slice(0, 200),
+            es_principal: savedAddresses.length === 0,
+          });
+          if (createdAddr?.id_direccion) {
+            resolvedIdDireccion = Number(createdAddr.id_direccion);
+          }
+        } catch {
+          // Si ya alcanzó el límite de libreta, continuar igualmente con el pedido
+        }
+      }
+
       const payload = {
         items: orderItemsPayload,
         nombre_destinatario: shipping.nombre_destinatario.trim(),
@@ -179,6 +270,10 @@ export default function CheckoutPage() {
         correo_contacto: shipping.correo_contacto.trim(),
         direccion_envio: shipping.direccion_envio.trim(),
       };
+
+      if (resolvedIdDireccion) {
+        payload.id_direccion = resolvedIdDireccion;
+      }
 
       if (couponValidation?.valido && couponValidation?.cupon?.codigo) {
         payload.codigo_cupon = couponValidation.cupon.codigo;
@@ -529,6 +624,74 @@ export default function CheckoutPage() {
             )}
 
             <form id="checkout-shipping-form" onSubmit={handleConfirmOrder} className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              {isAuthenticated && savedAddresses.length > 0 && (
+                <div className="sm:col-span-2 space-y-2.5 pb-2 border-b border-zinc-100">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs font-corporativa font-black uppercase tracking-wider text-marca-gris">
+                      Elige una dirección guardada
+                    </span>
+                    <Link
+                      to="/mi-cuenta"
+                      className="inline-flex items-center min-h-[48px] px-2 text-xs font-corporativa font-bold text-marca-primario hover:underline"
+                    >
+                      Administrar libreta →
+                    </Link>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {savedAddresses.map((addr) => {
+                      const active = Number(selectedAddressId) === Number(addr.id_direccion);
+                      return (
+                        <button
+                          key={addr.id_direccion}
+                          type="button"
+                          onClick={() => handleSelectSavedAddress(addr)}
+                          aria-pressed={active}
+                          className={`text-left p-4 rounded-2xl border-2 transition-all min-h-[48px] focus:outline-none focus:ring-2 focus:ring-marca-primario ${
+                            active
+                              ? 'border-marca-primario bg-marca-primario/[0.06] shadow-sm'
+                              : 'border-zinc-200 bg-marca-crema/30 hover:bg-white hover:border-marca-primario/40'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-marca-primario/10 text-marca-primario text-[11px] font-corporativa font-black uppercase">
+                              {addr.etiqueta}
+                              {addr.alias ? ` · ${addr.alias}` : ''}
+                            </span>
+                            {addr.es_principal && (
+                              <span className="text-[10px] font-corporativa font-black uppercase text-emerald-700">
+                                ★ Principal
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs font-bold text-marca-negro line-clamp-2">
+                            {addr.direccion_formateada || addr.direccion_linea}
+                          </p>
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={() => handleSelectSavedAddress(null)}
+                      aria-pressed={selectedAddressId === 'new'}
+                      className={`text-left p-4 rounded-2xl border-2 border-dashed transition-all min-h-[48px] flex flex-col justify-center focus:outline-none focus:ring-2 focus:ring-marca-primario ${
+                        selectedAddressId === 'new'
+                          ? 'border-marca-primario bg-marca-primario/[0.06]'
+                          : 'border-zinc-300 bg-white hover:border-marca-primario/50'
+                      }`}
+                    >
+                      <span className="text-xs font-corporativa font-black uppercase text-marca-primario">
+                        + Enviar a otra dirección
+                      </span>
+                      <span className="text-[11px] text-marca-gris mt-0.5">
+                        Ingresa una ubicación nueva para este pedido
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="flex flex-col gap-1.5 sm:col-span-2">
                 <label htmlFor="chk-nombre" className="text-sm font-bold text-marca-negro">
                   Nombre completo del destinatario *
@@ -610,13 +773,62 @@ export default function CheckoutPage() {
                   type="text"
                   required
                   minLength={5}
-                  maxLength={255}
+                  maxLength={400}
                   value={shipping.direccion_envio}
                   onChange={handleShippingChange}
                   placeholder="Ej: Calle 80 # 15-40 Apto 302, Bogotá D.C."
                   className="w-full min-h-[48px] min-w-[48px] px-4 py-3 rounded-xl border border-zinc-200 bg-marca-crema/40 hover:border-marca-gris/40 focus:bg-white text-sm sm:text-base text-marca-negro placeholder:text-marca-gris/60 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-marca-primario focus:border-marca-primario"
                 />
               </div>
+
+              {isAuthenticated && (savedAddresses.length === 0 || selectedAddressId === 'new') && (
+                <div className="sm:col-span-2 bg-marca-crema/50 border border-zinc-200 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center gap-3 min-h-[48px]">
+                    <input
+                      id="chk-save-address"
+                      type="checkbox"
+                      checked={saveNewAddressToBook}
+                      onChange={(e) => setSaveNewAddressToBook(e.target.checked)}
+                      className="h-5 w-5 accent-marca-primario rounded border-zinc-300 cursor-pointer"
+                    />
+                    <label
+                      htmlFor="chk-save-address"
+                      className="text-xs sm:text-sm font-bold text-marca-negro cursor-pointer select-none flex-1"
+                    >
+                      Guardar esta dirección en mi cuenta (Casa / Oficina) para próximas compras
+                    </label>
+                  </div>
+
+                  {saveNewAddressToBook && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                      <select
+                        aria-label="Etiqueta de dirección"
+                        value={newAddressTag}
+                        onChange={(e) => setNewAddressTag(e.target.value)}
+                        className="min-h-[48px] px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs sm:text-sm font-bold text-marca-negro focus:outline-none focus:ring-2 focus:ring-marca-primario"
+                      >
+                        <option value="Casa">Casa</option>
+                        <option value="Oficina">Oficina</option>
+                        <option value="Otro">Otro</option>
+                      </select>
+                      <input
+                        type="text"
+                        value={newAddressCity}
+                        onChange={(e) => setNewAddressCity(e.target.value)}
+                        placeholder="Ciudad (ej: Bogotá)"
+                        className="min-h-[48px] px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs sm:text-sm text-marca-negro focus:outline-none focus:ring-2 focus:ring-marca-primario"
+                      />
+                      <input
+                        type="text"
+                        value={newAddressDept}
+                        onChange={(e) => setNewAddressDept(e.target.value)}
+                        placeholder="Departamento"
+                        className="min-h-[48px] px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs sm:text-sm text-marca-negro focus:outline-none focus:ring-2 focus:ring-marca-primario"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="sm:col-span-2 pt-2">
                 <button

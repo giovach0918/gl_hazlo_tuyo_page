@@ -50,6 +50,17 @@ export const newsletterService = {
       skipAuth: true,
     });
   },
+
+  /**
+   * Lista todos los suscriptores registrados en el boletín (Admin: GET /api/newsletter).
+   * @returns {Promise<Array<Object>>}
+   */
+  async getAllSubscribers() {
+    const data = await apiClient('/newsletter', {
+      method: 'GET',
+    });
+    return Array.isArray(data) ? data : [];
+  },
 };
 
 export default newsletterService;

@@ -1,10 +1,13 @@
 const { pool } = require('../config/db');
 const clienteModel = require('../models/cliente.model');
+const direccionModel = require('../models/direccion.model');
 const productoModel = require('../models/producto.model');
 const cuponModel = require('../models/cupon.model');
 const pedidoModel = require('../models/pedido.model');
+const { formatDireccionCompleta } = require('./direccion.service');
 const { assertCuponElegible, WELCOME_DISCOUNT_PERCENT } = require('./cupon.service');
 const { generateCodigoGuia } = require('../utils/guia.util');
+const { buildSuspendedAccountMessage } = require('../middlewares/auth.middleware');
 const { AppError } = require('../middlewares/error.middleware');
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -185,8 +188,8 @@ function validateShippingData(payload, clienteRecord) {
   if (!correo_contacto || !EMAIL_REGEX.test(correo_contacto) || correo_contacto.length > 150) {
     errors.push('correo_contacto es obligatorio y debe tener formato de correo válido.');
   }
-  if (!direccion_envio || direccion_envio.length < 5 || direccion_envio.length > 255) {
-    errors.push('direccion_envio es obligatoria (5 a 255 caracteres).');
+  if (!direccion_envio || direccion_envio.length < 5 || direccion_envio.length > 400) {
+    errors.push('direccion_envio es obligatoria (5 a 400 caracteres).');
   }
 
   if (errors.length > 0) {
@@ -247,10 +250,47 @@ const pedidoService = {
         if (!clienteRecord) {
           throw new AppError('El cliente autenticado no existe.', 401);
         }
+        if (clienteRecord.activo !== undefined && !Boolean(clienteRecord.activo)) {
+          throw new AppError(buildSuspendedAccountMessage(clienteRecord.motivo_suspension), 403);
+        }
       }
 
-      // 2. Validar datos de envío (invitado exige los 5 campos; registrado hereda faltantes del perfil)
-      const shipping = validateShippingData(payload, clienteRecord);
+      // 2. Resolver libreta de direcciones si el cliente autenticado envía `id_direccion`
+      let effectivePayload = { ...payload };
+      if (
+        clienteRecord &&
+        payload.id_direccion !== undefined &&
+        payload.id_direccion !== null &&
+        payload.id_direccion !== ''
+      ) {
+        const idDir = Number(payload.id_direccion);
+        if (!Number.isInteger(idDir) || idDir <= 0) {
+          throw new AppError('El identificador id_direccion es inválido.', 400);
+        }
+        const savedDir = await direccionModel.findByIdAndCliente(
+          idDir,
+          clienteRecord.id_cliente,
+          connection
+        );
+        if (!savedDir) {
+          throw new AppError(
+            'La dirección seleccionada no existe o no pertenece a tu cuenta.',
+            404
+          );
+        }
+        effectivePayload = {
+          ...effectivePayload,
+          nombre_destinatario:
+            effectivePayload.nombre_destinatario || savedDir.nombre_destinatario,
+          telefono_contacto:
+            effectivePayload.telefono_contacto || savedDir.telefono_contacto,
+          direccion_envio:
+            effectivePayload.direccion_envio || formatDireccionCompleta(savedDir),
+        };
+      }
+
+      // 2.1 Validar datos de envío (invitado exige los 5 campos; registrado hereda faltantes)
+      const shipping = validateShippingData(effectivePayload, clienteRecord);
 
       // 3. Bloquear filas de productos con SELECT ... FOR UPDATE (ordenados por SKU)
       const lockedProducts = await productoModel.findBySkusForUpdate(sortedSkus, connection);
@@ -504,13 +544,14 @@ const pedidoService = {
       throw new AppError('Pedido no encontrado.', 404);
     }
 
-    const isAdmin = authUser && authUser.rol === 'admin';
+    const isOperator =
+      authUser && (authUser.rol === 'admin' || authUser.rol === 'despachador');
     const isOwner =
       authUser &&
       pedido.id_cliente !== null &&
       Number(pedido.id_cliente) === Number(authUser.id_cliente);
 
-    if (!isAdmin && !isOwner) {
+    if (!isOperator && !isOwner) {
       throw new AppError('No tienes permisos para consultar este pedido.', 403);
     }
 
@@ -545,7 +586,7 @@ const pedidoService = {
     return pedidos.map((p) => serializePedido(p, detallesByPedido.get(Number(p.id_pedido)) || []));
   },
 
-  async updateStatus(idPedidoRaw, payload = {}) {
+  async updateStatus(idPedidoRaw, payload = {}, authUser = null) {
     const idPedido = Number(idPedidoRaw);
     if (!Number.isInteger(idPedido) || idPedido <= 0) {
       throw new AppError('ID de pedido inválido.', 400);
@@ -556,6 +597,13 @@ const pedidoService = {
       throw new AppError(
         `Estado inválido. Valores permitidos: ${ESTADOS_PERMITIDOS.join(', ')}.`,
         400
+      );
+    }
+
+    if (authUser && authUser.rol === 'despachador' && nuevoEstado === 'Cancelado') {
+      throw new AppError(
+        'El rol despachador solo puede gestionar estados logísticos de envío. La cancelación de pedidos requiere permisos de administrador.',
+        403
       );
     }
 

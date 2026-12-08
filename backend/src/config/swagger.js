@@ -50,11 +50,49 @@ const swaggerDefinition = {
           telefono: { type: 'string', nullable: true, example: '3001234567' },
           correo: { type: 'string', format: 'email', example: 'laura@ejemplo.com' },
           direccion: { type: 'string', nullable: true, example: 'Cra 15 # 85-20, Bogotá' },
-          rol: { type: 'string', enum: ['cliente', 'admin'], example: 'cliente' },
+          rol: { type: 'string', enum: ['cliente', 'admin', 'despachador'], example: 'cliente' },
+          activo: { type: 'boolean', example: true },
+          motivo_suspension: { type: 'string', nullable: true, example: null },
+          suspendido_en: { type: 'string', format: 'date-time', nullable: true, example: null },
+          intentos_fallidos_login: { type: 'integer', example: 0 },
+          login_bloqueado: { type: 'boolean', example: false },
+          bloqueado_hasta: { type: 'string', format: 'date-time', nullable: true, example: null },
           descuento_bienvenida_usado: { type: 'boolean', example: false },
           descuento_bienvenida_disponible: { type: 'boolean', example: true },
           acepta_novedades: { type: 'boolean', example: true },
           fecha_registro: { type: 'string', format: 'date-time' },
+        },
+      },
+      DireccionCliente: {
+        type: 'object',
+        properties: {
+          id_direccion: { type: 'integer', example: 1 },
+          id_cliente: { type: 'integer', example: 2 },
+          etiqueta: { type: 'string', enum: ['Casa', 'Oficina', 'Otro'], example: 'Casa' },
+          alias: { type: 'string', nullable: true, example: 'Apto Chapinero' },
+          nombre_destinatario: { type: 'string', example: 'Laura Martínez' },
+          telefono_contacto: { type: 'string', example: '3001234567' },
+          departamento: { type: 'string', example: 'Bogotá D.C.' },
+          ciudad: { type: 'string', example: 'Bogotá' },
+          direccion_linea: { type: 'string', example: 'Cra 15 # 85-20' },
+          referencia: { type: 'string', nullable: true, example: 'Torre 2 Apto 402' },
+          es_principal: { type: 'boolean', example: true },
+          direccion_formateada: { type: 'string', example: 'Cra 15 # 85-20 (Torre 2 Apto 402) — Bogotá, Bogotá D.C.' },
+        },
+      },
+      DireccionInput: {
+        type: 'object',
+        required: ['etiqueta', 'departamento', 'ciudad', 'direccion_linea'],
+        properties: {
+          etiqueta: { type: 'string', enum: ['Casa', 'Oficina', 'Otro'], example: 'Oficina' },
+          alias: { type: 'string', nullable: true, example: 'Sede Norte' },
+          nombre_destinatario: { type: 'string', example: 'Laura Martínez' },
+          telefono_contacto: { type: 'string', example: '3001234567' },
+          departamento: { type: 'string', example: 'Bogotá D.C.' },
+          ciudad: { type: 'string', example: 'Bogotá' },
+          direccion_linea: { type: 'string', example: 'Calle 100 # 19-61' },
+          referencia: { type: 'string', nullable: true, example: 'Oficina 604' },
+          es_principal: { type: 'boolean', example: true },
         },
       },
       Categoria: {
@@ -175,6 +213,12 @@ const swaggerDefinition = {
               },
             },
           },
+          id_direccion: {
+            type: 'integer',
+            nullable: true,
+            example: 1,
+            description: 'Opcional para clientes autenticados: toma destinatario, teléfono y dirección desde su libreta guardada.',
+          },
           nombre_destinatario: { type: 'string', example: 'Carlos Ramírez' },
           documento_destinatario: { type: 'string', example: '1032456789' },
           telefono_contacto: { type: 'string', example: '3109876543' },
@@ -283,6 +327,8 @@ const swaggerDefinition = {
         responses: {
           200: { description: 'Autenticación exitosa con token JWT' },
           401: { description: 'Credenciales inválidas' },
+          403: { description: 'Cuenta suspendida' },
+          429: { description: 'Cuenta bloqueada temporalmente o límite por IP excedido' },
         },
       },
     },
@@ -367,6 +413,83 @@ const swaggerDefinition = {
         responses: { 200: { description: 'Listado de pedidos del cliente' } },
       },
     },
+    '/api/clientes/direcciones': {
+      get: {
+        tags: ['Clientes'],
+        summary: 'Listar todas las direcciones guardadas del cliente autenticado (Casa / Oficina / Otro)',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'Libreta de direcciones del cliente' },
+          401: { description: 'No autenticado' },
+        },
+      },
+      post: {
+        tags: ['Clientes'],
+        summary: 'Guardar una nueva dirección en la libreta del cliente autenticado',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/DireccionInput' },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Dirección creada exitosamente' },
+          400: { description: 'Datos inválidos' },
+          409: { description: 'Límite máximo de direcciones alcanzado' },
+        },
+      },
+    },
+    '/api/clientes/direcciones/{idDireccion}': {
+      put: {
+        tags: ['Clientes'],
+        summary: 'Actualizar una dirección guardada del cliente autenticado',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'idDireccion', in: 'path', required: true, schema: { type: 'integer', example: 1 } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/DireccionInput' },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Dirección actualizada' },
+          404: { description: 'Dirección no encontrada' },
+        },
+      },
+      delete: {
+        tags: ['Clientes'],
+        summary: 'Eliminar una dirección de la libreta del cliente autenticado',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'idDireccion', in: 'path', required: true, schema: { type: 'integer', example: 1 } },
+        ],
+        responses: {
+          200: { description: 'Dirección eliminada' },
+          404: { description: 'Dirección no encontrada' },
+        },
+      },
+    },
+    '/api/clientes/direcciones/{idDireccion}/principal': {
+      patch: {
+        tags: ['Clientes'],
+        summary: 'Marcar una dirección guardada como principal',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'idDireccion', in: 'path', required: true, schema: { type: 'integer', example: 1 } },
+        ],
+        responses: {
+          200: { description: 'Dirección establecida como principal' },
+          404: { description: 'Dirección no encontrada' },
+        },
+      },
+    },
     '/api/clientes': {
       get: {
         tags: ['Clientes'],
@@ -375,6 +498,80 @@ const swaggerDefinition = {
         responses: {
           200: { description: 'Listado de clientes sanitizado (sin credenciales)' },
           403: { description: 'Requiere rol admin' },
+        },
+      },
+    },
+    '/api/clientes/{id}/estado': {
+      patch: {
+        tags: ['Clientes'],
+        summary: 'Suspender o reactivar una cuenta sin perder su historial de pedidos (solo Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 2 } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['activo'],
+                properties: {
+                  activo: { type: 'boolean', example: false },
+                  motivo_suspension: {
+                    type: 'string',
+                    nullable: true,
+                    example: 'Verificación preventiva de seguridad',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Estado de la cuenta actualizado' },
+          403: { description: 'Requiere rol admin' },
+          404: { description: 'Cliente no encontrado' },
+          409: { description: 'Protección anti-autobloqueo o último admin activo' },
+        },
+      },
+    },
+    '/api/clientes/{id}/rol': {
+      patch: {
+        tags: ['Clientes'],
+        summary: 'Cambiar el rol operativo de una cuenta: cliente, despachador o admin (solo Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 2 } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['rol'],
+                properties: {
+                  rol: { type: 'string', enum: ['cliente', 'despachador', 'admin'], example: 'despachador' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Rol actualizado' },
+          400: { description: 'Rol inválido' },
+          403: { description: 'Requiere rol admin' },
+          409: { description: 'Protección del último administrador activo' },
+        },
+      },
+    },
+    '/api/clientes/{id}/desbloquear-login': {
+      patch: {
+        tags: ['Clientes'],
+        summary: 'Restablecer bloqueo temporal por intentos fallidos de inicio de sesión (solo Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 2 } }],
+        responses: {
+          200: { description: 'Cuenta desbloqueada exitosamente' },
+          403: { description: 'Requiere rol admin' },
+          404: { description: 'Cliente no encontrado' },
         },
       },
     },
@@ -657,7 +854,7 @@ const swaggerDefinition = {
       },
       get: {
         tags: ['Pedidos'],
-        summary: 'Listar todos los pedidos del sistema con filtro opcional por estado (solo Admin)',
+        summary: 'Listar todos los pedidos del sistema con filtro opcional por estado (Admin o Despachador)',
         security: [{ bearerAuth: [] }],
         parameters: [
           {
@@ -669,7 +866,7 @@ const swaggerDefinition = {
             },
           },
         ],
-        responses: { 200: { description: 'Listado general de pedidos' }, 403: { description: 'Requiere rol admin' } },
+        responses: { 200: { description: 'Listado general de pedidos' }, 403: { description: 'Requiere rol admin o despachador' } },
       },
     },
     '/api/pedidos/mis-pedidos': {
@@ -694,13 +891,13 @@ const swaggerDefinition = {
     '/api/pedidos/{id}': {
       get: {
         tags: ['Pedidos'],
-        summary: 'Obtener detalle completo de un pedido por ID (solo propietario o Admin)',
+        summary: 'Obtener detalle completo de un pedido por ID (propietario, Admin o Despachador)',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 1 } }],
         responses: {
           200: { description: 'Detalle del pedido' },
           401: { description: 'No autenticado' },
-          403: { description: 'No es propietario ni admin' },
+          403: { description: 'No es propietario, admin ni despachador' },
           404: { description: 'Pedido no encontrado' },
         },
       },
@@ -708,7 +905,7 @@ const swaggerDefinition = {
     '/api/pedidos/{id}/estado': {
       patch: {
         tags: ['Pedidos'],
-        summary: 'Actualizar estado logístico del pedido — restaura stock automáticamente si pasa a Cancelado (solo Admin)',
+        summary: 'Actualizar estado logístico del pedido — Admin o Despachador (pasar a Cancelado y restaurar stock es exclusivo de Admin)',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer', example: 1 } }],
         requestBody: {

@@ -46,6 +46,8 @@ export const Navbar = ({
   const isAuthenticated = Boolean(auth?.isAuthenticated);
   const user = auth?.user || null;
   const showWelcomeBadge = isAuthenticated && user?.descuento_bienvenida_usado === false;
+  const isOperator = isAuthenticated && (user?.rol === 'admin' || user?.rol === 'despachador');
+  const operatorLabel = user?.rol === 'admin' ? 'Panel Admin' : 'Despachos';
 
   const handleLogout = () => {
     auth?.logout?.();
@@ -149,6 +151,20 @@ export const Navbar = ({
                   <span className="inline-flex items-center bg-emerald-50 border border-emerald-300 text-emerald-800 text-[10px] xl:text-[11px] font-corporativa font-black uppercase tracking-tight px-2.5 py-1 rounded-full shadow-sm whitespace-nowrap leading-none shrink-0">
                     10% OFF 1.ª compra
                   </span>
+                )}
+                {isOperator && (
+                  <NavLink
+                    to="/admin"
+                    className={({ isActive }) =>
+                      `text-xs font-corporativa font-black px-3 py-2 rounded-xl min-h-[48px] min-w-[48px] flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-marca-primario whitespace-nowrap ${
+                        isActive
+                          ? 'bg-[#0A0B26] text-white shadow-sm'
+                          : 'bg-[#0A0B26]/10 text-[#0A0B26] hover:bg-[#0A0B26] hover:text-white'
+                      }`
+                    }
+                  >
+                    {operatorLabel}
+                  </NavLink>
                 )}
                 <NavLink
                   to="/mi-cuenta"
@@ -294,6 +310,23 @@ export const Navbar = ({
                           <span className="inline-flex items-center bg-emerald-50 border border-emerald-300 text-emerald-800 text-[11px] font-corporativa font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-sm">
                             10% OFF 1.ª compra
                           </span>
+                        </li>
+                      )}
+                      {isOperator && (
+                        <li>
+                          <NavLink
+                            to="/admin"
+                            onClick={() => setIsMobileMenuOpen(false)}
+                            className={({ isActive }) =>
+                              `py-3 px-4 text-base rounded-xl min-h-[48px] min-w-[48px] flex items-center transition-colors focus:outline-none focus:ring-2 focus:ring-marca-primario ${
+                                isActive
+                                  ? 'bg-[#0A0B26] text-white font-corporativa font-black'
+                                  : 'bg-[#0A0B26]/10 text-[#0A0B26] font-corporativa font-black hover:bg-[#0A0B26] hover:text-white'
+                              }`
+                            }
+                          >
+                            {operatorLabel}
+                          </NavLink>
                         </li>
                       )}
                       <li>

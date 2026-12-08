@@ -5,6 +5,7 @@ import {
   Footer,
   CartDrawer,
   WhatsAppButton,
+  ProtectedRoute,
 } from './components';
 import {
   Home,
@@ -62,13 +63,35 @@ export default function App() {
                 <Route path="/producto-:productSlug" element={<ProductDetailPage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/registro" element={<RegisterPage />} />
-                <Route path="/mi-cuenta" element={<AccountPage />} />
+                <Route
+                  path="/mi-cuenta"
+                  element={
+                    <ProtectedRoute>
+                      <AccountPage />
+                    </ProtectedRoute>
+                  }
+                />
                 <Route path="/checkout" element={<CheckoutPage />} />
                 <Route path="/soporte-rastreo" element={<LegalPage title="Rastrea tu Pedido" />} />
                 <Route path="/politica-garantia" element={<LegalPage title="Términos de Garantía" />} />
                 <Route path="/politica-devoluciones" element={<LegalPage title="Políticas de Devolución" />} />
                 <Route path="/politica-privacidad" element={<LegalPage title="Política de Privacidad" />} />
-                <Route path="/admin" element={<AdminProducts />} />
+                <Route
+                  path="/admin"
+                  element={
+                    <ProtectedRoute allowedRoles={['admin', 'despachador']}>
+                      <AdminProducts />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/despacho"
+                  element={
+                    <ProtectedRoute allowedRoles={['admin', 'despachador']}>
+                      <AdminProducts />
+                    </ProtectedRoute>
+                  }
+                />
                 {/* Ruta 404 para cualquier URL no reconocida */}
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
