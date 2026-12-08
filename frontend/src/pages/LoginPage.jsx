@@ -1,16 +1,23 @@
 import React, { useState, useEffect } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { consumeAuthFlashMessage } from '../services/apiClient';
+import { consumeAuthFlashNotice } from '../services/apiClient';
 
 /**
  * LoginPage Component (/login)
  * Formulario semántico de inicio de sesión conectado a AuthContext.
- * - Respeta `location.state.from` para redirigir de vuelta al flujo previo (ej. /checkout o /admin).
- * - Diferencia avisos de bloqueo anti-fuerza bruta (HTTP 429) y cuentas suspendidas (HTTP 403).
+ * - Respeta `location.state.from` para redirigir de vuelta al flujo previo (ej. /checkout, /mi-cuenta o /admin).
+ * - Diferencia avisos de sesión vencida (401), bloqueo anti-fuerza bruta (429) y cuentas suspendidas (403).
  */
 export default function LoginPage() {
-  const { user, login, isAuthenticated, loading: authLoading } = useAuth();
+  const {
+    user,
+    login,
+    isAuthenticated,
+    loading: authLoading,
+    sessionNotice,
+    dismissSessionNotice,
+  } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -21,14 +28,22 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [errorStatus, setErrorStatus] = useState(null);
+  const [errorReason, setErrorReason] = useState(null);
 
   useEffect(() => {
-    const flash = consumeAuthFlashMessage();
-    if (flash) {
-      setError(flash);
-      setErrorStatus(403);
+    const flash = consumeAuthFlashNotice();
+    if (flash?.message) {
+      setError(flash.message);
+      setErrorReason(flash.reason);
+      setErrorStatus(flash.reason === 'suspended' ? 403 : 401);
+      return;
     }
-  }, []);
+    if (sessionNotice?.message) {
+      setError(sessionNotice.message);
+      setErrorReason(sessionNotice.reason);
+      setErrorStatus(sessionNotice.reason === 'suspended' ? 403 : 401);
+    }
+  }, [sessionNotice]);
 
   const resolveRedirectTarget = (targetUser) => {
     if (explicitFrom) return explicitFrom;
@@ -46,6 +61,8 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     setErrorStatus(null);
+    setErrorReason(null);
+    dismissSessionNotice?.();
     setSubmitting(true);
 
     try {
@@ -56,14 +73,16 @@ export default function LoginPage() {
       navigate(resolveRedirectTarget(result?.cliente), { replace: true });
     } catch (err) {
       setErrorStatus(err?.status || null);
+      setErrorReason(err?.status === 403 ? 'suspended' : err?.status === 429 ? 'lockout' : 'credentials');
       setError(err?.message || 'No se pudo iniciar sesión. Verifica tus credenciales.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const isLockoutError = errorStatus === 429;
-  const isSuspendedError = errorStatus === 403;
+  const isLockoutError = errorStatus === 429 || errorReason === 'lockout';
+  const isSuspendedError = errorStatus === 403 || errorReason === 'suspended';
+  const isExpiredSessionNotice = errorReason === 'expired';
 
   return (
     <div className="container mx-auto px-4 py-8 sm:py-12 lg:py-16">
@@ -110,18 +129,22 @@ export default function LoginPage() {
           <div
             role="alert"
             className={`mb-6 p-4 rounded-2xl border text-sm shadow-sm space-y-1 ${
-              isLockoutError
-                ? 'bg-amber-50 border-amber-300 text-amber-900'
-                : isSuspendedError
-                  ? 'bg-red-50 border-red-300 text-red-900'
-                  : 'bg-red-50 border-red-200 text-red-800'
+              isExpiredSessionNotice
+                ? 'bg-amber-50 border-amber-300 text-amber-950'
+                : isLockoutError
+                  ? 'bg-amber-50 border-amber-300 text-amber-900'
+                  : isSuspendedError
+                    ? 'bg-red-50 border-red-300 text-red-900'
+                    : 'bg-red-50 border-red-200 text-red-800'
             }`}
           >
-            {(isLockoutError || isSuspendedError) && (
+            {(isExpiredSessionNotice || isLockoutError || isSuspendedError) && (
               <p className="text-[11px] font-corporativa font-black uppercase tracking-wider">
-                {isLockoutError
-                  ? 'Protección Temporal de Seguridad'
-                  : 'Cuenta Suspendida'}
+                {isExpiredSessionNotice
+                  ? 'Sesión Expirada'
+                  : isLockoutError
+                    ? 'Protección Temporal de Seguridad'
+                    : 'Cuenta Suspendida'}
               </p>
             )}
             <p className="font-semibold">{error}</p>

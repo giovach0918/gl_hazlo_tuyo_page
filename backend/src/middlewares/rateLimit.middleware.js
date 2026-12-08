@@ -1,3 +1,4 @@
+const env = require('../config/env');
 const { AppError } = require('./error.middleware');
 
 const stores = new Set();
@@ -107,17 +108,17 @@ function createRateLimiter({
 }
 
 const loginRateLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000,
-  maxRequests: 10,
+  windowMs: env.security.authRateLimitWindowMs,
+  maxRequests: env.security.authRateLimitMax,
   keyPrefix: 'auth-login',
   skipSuccessfulRequests: true,
   message:
-    'Se detectaron demasiados intentos fallidos de inicio de sesión desde tu dirección IP. Intenta nuevamente en 15 minutos.',
+    'Se detectaron demasiados intentos fallidos de inicio de sesión desde tu dirección IP. Intenta nuevamente en unos minutos.',
 });
 
 const registerRateLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000,
-  maxRequests: 10,
+  windowMs: env.security.authRateLimitWindowMs,
+  maxRequests: env.security.authRateLimitMax,
   keyPrefix: 'auth-register',
   skipSuccessfulRequests: false,
   message:

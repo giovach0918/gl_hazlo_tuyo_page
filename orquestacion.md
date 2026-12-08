@@ -59,9 +59,12 @@ flowchart TB
 
 ```text
 gl_hazlo_tuyo_page/
-├── .gitignore                        # Ignora node_modules, dist, .env, imagenes_sin_ajuste/
+├── .gitignore                        # Ignora node_modules, dist, coverage, .env, imagenes_sin_ajuste/
+├── package.json                      # Orquestador raíz (`npm test`, `npm run build`)
 ├── orquestacion.md                   # Única Fuente de Verdad Full-Stack (WebArchitect-AI)
 ├── readme.md                         # Documentación general del Monorepo
+├── docs/
+│   └── AMBIENTES_Y_DESPLIEGUE.md     # Guía oficial de ambientes (dev/test/prod), pruebas y build
 │
 ├── database/                         # Scripts SQL idempotentes y versionados para MySQL `gl_hazlo_tuyo`
 │   ├── 00_schema_base_gl_hazlo_tuyo.sql
@@ -70,9 +73,11 @@ gl_hazlo_tuyo_page/
 │   └── 03_migracion_seguridad_operacion.sql
 │
 ├── backend/                          # API REST Node.js + Express + MySQL2
-│   ├── .env.example                  # Plantilla segura de variables (sin secretos reales)
+│   ├── .env.example                  # Plantilla segura de variables (development / production)
+│   ├── .env.test.example             # Plantilla aislada para ambiente de pruebas (`NODE_ENV=test`)
 │   ├── package.json
 │   ├── server.js                     # Arranque del servidor HTTP
+│   ├── tests/                        # Suite unitaria por módulo (`node --test`)
 │   ├── docs/
 │   │   ├── API_DOCUMENTATION.md      # Catálogo completo de endpoints (método, headers, body, respuestas)
 │   │   ├── postman_collection.json   # Colección Postman v2.1 con {{baseUrl}}, {{token}} y ejemplos JSON
@@ -131,8 +136,9 @@ gl_hazlo_tuyo_page/
 │           └── guia.util.js          # Generador único de codigo_guia (ej. GL-XXXXXX)
 │
 └── frontend/                         # SPA React 18 + Vite + Tailwind CSS (migrada vía `git mv`)
+    ├── .env.example                  # Configuración de VITE_API_URL
     ├── index.html                    # Entry point de Vite con <div id="root"></div>
-    ├── vite.config.js                # Plugin React + proxy '/api' -> http://localhost:3000
+    ├── vite.config.js                # Plugin React + proxy '/api' + entorno Vitest jsdom
     ├── tailwind.config.js
     ├── postcss.config.js
     ├── package.json
@@ -142,9 +148,10 @@ gl_hazlo_tuyo_page/
         ├── App.jsx                   # CartProvider + AuthProvider + BrowserRouter + Routes
         ├── main.jsx
         ├── index.css
+        ├── __tests__/                # Suite unitaria modular (Vitest + React Testing Library)
         ├── components/
         │   ├── index.js
-        │   ├── common/               # Navbar, Footer, WhatsAppButton, Button, ProtectedRoute
+        │   ├── common/               # Navbar, Footer, WhatsAppButton, Button, ProtectedRoute, SessionNoticeBanner
         │   ├── admin/                # AdminOrdersTab, AdminCatalogTab, AdminUsersTab
         │   ├── cart/                 # CartDrawer, CartItem
         │   ├── home/                 # HeroBanner, CategoryCarousel, ProductCarousel, VideoSection, TestimonialsSection

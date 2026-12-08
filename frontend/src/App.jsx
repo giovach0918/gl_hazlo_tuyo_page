@@ -6,6 +6,7 @@ import {
   CartDrawer,
   WhatsAppButton,
   ProtectedRoute,
+  SessionNoticeBanner,
 } from './components';
 import {
   Home,
@@ -42,7 +43,7 @@ export default function App() {
   return (
     <AuthProvider>
       <CartProvider>
-        <BrowserRouter>
+        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           {/* Utilidad de auto-scroll al inicio o a elemento con hash en cada cambio de ruta */}
           <ScrollToTop />
 
@@ -52,6 +53,9 @@ export default function App() {
               announcementText={HERO_DATA.announcementText}
               links={NAV_LINKS}
             />
+
+            {/* 1.1 Aviso global descartable ante sesión vencida o suspendida */}
+            <SessionNoticeBanner />
 
             {/* 2. Contenido Principal con Rutas de la SPA */}
             <main id="main-content" className="flex-1">

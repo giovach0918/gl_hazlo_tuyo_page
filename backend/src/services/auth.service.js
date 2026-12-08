@@ -1,3 +1,4 @@
+const env = require('../config/env');
 const clienteModel = require('../models/cliente.model');
 const direccionModel = require('../models/direccion.model');
 const { hashPassword, comparePassword } = require('../utils/password.util');
@@ -6,8 +7,8 @@ const { buildSuspendedAccountMessage } = require('../middlewares/auth.middleware
 const { AppError } = require('../middlewares/error.middleware');
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_FAILED_LOGIN_ATTEMPTS = 5;
-const LOGIN_LOCKOUT_MINUTES = 15;
+const MAX_FAILED_LOGIN_ATTEMPTS = env.security.loginMaxAttempts;
+const LOGIN_LOCKOUT_MINUTES = env.security.loginLockoutMinutes;
 
 function sanitizeCliente(row) {
   if (!row) return null;

@@ -4,7 +4,8 @@
  * - Base `/api` (resuelta por el proxy de Vite hacia :3000)
  * - Inyección automática de `Authorization: Bearer <token>` desde localStorage
  * - Desempaquetado uniforme de `{ ok, message, data, errors }`
- * - Limpieza segura de sesión ante respuestas 401 con sesión activa
+ * - Limpieza segura de sesión y notificación diferenciada ante respuestas 401 (sesión vencida)
+ *   y 403 (cuenta suspendida), sin alterar jamás el carrito de compras.
  */
 
 const API_BASE_URL =
@@ -14,23 +15,72 @@ const API_BASE_URL =
 export const AUTH_TOKEN_STORAGE_KEY = 'gl_hazlo_tuyo_auth_token';
 export const AUTH_FLASH_STORAGE_KEY = 'gl_hazlo_tuyo_auth_flash';
 
+export const SESSION_EXPIRED_DEFAULT_MESSAGE =
+  'Tu sesión expiró por seguridad. Inicia sesión nuevamente para continuar.';
+
 const unauthorizedListeners = new Set();
 
 /**
- * Consume (lee y borra) un aviso temporal de sesión revocada o suspendida.
- * @returns {string|null}
+ * Guarda un aviso estructurado de cierre automático de sesión (`expired` | `suspended`).
+ * @param {{ reason: 'expired' | 'suspended', message: string } | null} notice
  */
-export function consumeAuthFlashMessage() {
+export function setAuthFlashNotice(notice) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!notice || !notice.message) {
+      window.sessionStorage.removeItem(AUTH_FLASH_STORAGE_KEY);
+      return;
+    }
+    window.sessionStorage.setItem(
+      AUTH_FLASH_STORAGE_KEY,
+      JSON.stringify({
+        reason: notice.reason || 'expired',
+        message: String(notice.message),
+      })
+    );
+  } catch {
+    // Ignorar en entornos sin sessionStorage
+  }
+}
+
+/**
+ * Consume (lee y borra) el aviso estructurado `{ reason, message }` de sesión cerrada.
+ * @returns {{ reason: 'expired' | 'suspended', message: string } | null}
+ */
+export function consumeAuthFlashNotice() {
   if (typeof window === 'undefined') return null;
   try {
-    const msg = window.sessionStorage.getItem(AUTH_FLASH_STORAGE_KEY);
-    if (msg) {
-      window.sessionStorage.removeItem(AUTH_FLASH_STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(AUTH_FLASH_STORAGE_KEY);
+    if (!raw) return null;
+    window.sessionStorage.removeItem(AUTH_FLASH_STORAGE_KEY);
+
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && parsed.message) {
+        return {
+          reason: parsed.reason === 'suspended' ? 'suspended' : 'expired',
+          message: String(parsed.message),
+        };
+      }
+    } catch {
+      return {
+        reason: raw.toLowerCase().includes('suspendida') ? 'suspended' : 'expired',
+        message: raw,
+      };
     }
-    return msg || null;
+    return null;
   } catch {
     return null;
   }
+}
+
+/**
+ * Alias compatible que devuelve solo el texto del aviso flash.
+ * @returns {string|null}
+ */
+export function consumeAuthFlashMessage() {
+  const notice = consumeAuthFlashNotice();
+  return notice ? notice.message : null;
 }
 
 /**
@@ -64,7 +114,7 @@ export function setAuthToken(token) {
 }
 
 /**
- * Elimina el token JWT de localStorage.
+ * Elimina el token JWT de localStorage (sin tocar el carrito de compras).
  */
 export function clearAuthToken() {
   if (typeof window === 'undefined') return;
@@ -76,9 +126,9 @@ export function clearAuthToken() {
 }
 
 /**
- * Registra un listener que será invocado cuando el servidor responda 401 con una sesión activa.
- * @param {(info: { status: number, message: string, endpoint: string }) => void} listener
- * @returns {() => void} Función para desuscribir el listener
+ * Registra un listener que será invocado cuando el servidor responda 401/403 con sesión activa.
+ * @param {(info: { status: number, reason: 'expired' | 'suspended', message: string, endpoint: string, suspended?: boolean }) => void} listener
+ * @returns {() => void}
  */
 export function registerUnauthorizedHandler(listener) {
   if (typeof listener !== 'function') return () => {};
@@ -89,8 +139,7 @@ export function registerUnauthorizedHandler(listener) {
 }
 
 /**
- * Notifica limpieza segura de sesión ante un 401 autenticado.
- * @param {{ status: number, message: string, endpoint: string }} info
+ * Notifica limpieza segura de sesión ante un 401 (expirada) o 403 (cuenta suspendida).
  */
 function notifyUnauthorizedSession(info) {
   clearAuthToken();
@@ -107,7 +156,7 @@ function notifyUnauthorizedSession(info) {
     try {
       window.dispatchEvent(new CustomEvent('gl:auth-unauthorized', { detail: info }));
     } catch {
-      // Ignorar en entornos sin soporte de CustomEvent
+      // Ignorar en entornos sin CustomEvent
     }
   }
 }
@@ -116,12 +165,6 @@ function notifyUnauthorizedSession(info) {
  * Clase para tipar errores personalizados de API.
  */
 export class ApiError extends Error {
-  /**
-   * @param {string} message
-   * @param {number} status
-   * @param {Array<string>} [errors=[]]
-   * @param {any} [data=null]
-   */
   constructor(message, status, errors = [], data = null) {
     super(message);
     this.name = 'ApiError';
@@ -131,13 +174,6 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Determina si una respuesta 401 corresponde a una sesión inválida/expirada
- * (excluyendo validación de contraseña actual en /clientes/password).
- * @param {string} endpoint
- * @param {string} message
- * @returns {boolean}
- */
 function isPasswordValidation401(endpoint, message) {
   const normalizedEndpoint = String(endpoint || '').toLowerCase();
   const normalizedMessage = String(message || '').toLowerCase();
@@ -149,14 +185,6 @@ function isPasswordValidation401(endpoint, message) {
 
 /**
  * Petición centralizada con Fetch.
- *
- * @param {string} endpoint - Ruta relativa (ej: '/productos')
- * @param {RequestInit & {
- *   skipAuth?: boolean,
- *   skipAuthCleanup?: boolean,
- *   rawEnvelope?: boolean
- * }} [options={}] - Opciones de fetch y control de autenticación/desempaquetado
- * @returns {Promise<any>}
  */
 export async function apiClient(endpoint, options = {}) {
   const {
@@ -222,7 +250,9 @@ export async function apiClient(endpoint, options = {}) {
     }
 
     const isEnvelope =
-      payload !== null && typeof payload === 'object' && Object.prototype.hasOwnProperty.call(payload, 'ok');
+      payload !== null &&
+      typeof payload === 'object' &&
+      Object.prototype.hasOwnProperty.call(payload, 'ok');
     const envelopeFailed = isEnvelope && payload.ok === false;
 
     if (!response.ok || envelopeFailed) {
@@ -241,16 +271,20 @@ export async function apiClient(endpoint, options = {}) {
         !skipAuthCleanup &&
         !isPasswordValidation401(endpoint, errorMessage)
       ) {
-        if (isSuspendedAccount403 && typeof window !== 'undefined') {
-          try {
-            window.sessionStorage.setItem(AUTH_FLASH_STORAGE_KEY, errorMessage);
-          } catch {
-            // Ignorar si sessionStorage no está disponible
-          }
-        }
+        const reason = isSuspendedAccount403 ? 'suspended' : 'expired';
+        const userFacingNotice = isSuspendedAccount403
+          ? errorMessage
+          : SESSION_EXPIRED_DEFAULT_MESSAGE;
+
+        setAuthFlashNotice({
+          reason,
+          message: userFacingNotice,
+        });
+
         notifyUnauthorizedSession({
           status: response.status,
-          message: errorMessage,
+          reason,
+          message: userFacingNotice,
           endpoint,
           suspended: isSuspendedAccount403,
         });

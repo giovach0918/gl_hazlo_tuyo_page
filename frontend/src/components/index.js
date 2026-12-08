@@ -4,6 +4,7 @@ export { Footer } from './common/Footer';
 export { WhatsAppButton } from './common/WhatsAppButton';
 export { Button } from './common/Button';
 export { ProtectedRoute } from './common/ProtectedRoute';
+export { SessionNoticeBanner } from './common/SessionNoticeBanner';
 
 // Cart
 export { CartDrawer } from './cart/CartDrawer';

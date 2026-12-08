@@ -46,6 +46,7 @@ export function AdminOrdersTab({
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedOrderId, setExpandedOrderId] = useState(null);
   const [updatingId, setUpdatingId] = useState(null);
+  const [pendingCancelOrder, setPendingCancelOrder] = useState(null);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
   const allowedTargetStates = canCancelOrders ? ALL_STATES : LOGISTICS_STATES;
@@ -73,20 +74,9 @@ export function AdminOrdersTab({
     });
   }, [orders, statusFilter, searchTerm]);
 
-  const handleStatusChange = async (order, nextStatus) => {
-    if (!nextStatus || nextStatus === order.estado) return;
-
-    if (
-      nextStatus === 'Cancelado' &&
-      typeof window !== 'undefined' &&
-      !window.confirm(
-        `¿Confirmas cancelar el pedido ${order.codigo_guia}? Esta acción restaurará automáticamente el stock de sus productos y no podrá revertirse.`
-      )
-    ) {
-      return;
-    }
-
+  const executeStatusUpdate = async (order, nextStatus) => {
     setUpdatingId(order.id_pedido);
+    setPendingCancelOrder(null);
     setFeedback({ type: '', text: '' });
 
     try {
@@ -104,6 +94,17 @@ export function AdminOrdersTab({
     } finally {
       setUpdatingId(null);
     }
+  };
+
+  const handleStatusChange = async (order, nextStatus) => {
+    if (!nextStatus || nextStatus === order.estado) return;
+
+    if (nextStatus === 'Cancelado') {
+      setPendingCancelOrder(order);
+      return;
+    }
+
+    await executeStatusUpdate(order, nextStatus);
   };
 
   const formatDateTime = (raw) => {
@@ -181,6 +182,43 @@ export function AdminOrdersTab({
           }`}
         >
           {feedback.text}
+        </div>
+      )}
+
+      {pendingCancelOrder && (
+        <div
+          role="alertdialog"
+          aria-labelledby="cancel-order-confirm-title"
+          className="bg-red-50 border-2 border-red-200 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
+        >
+          <div className="space-y-1">
+            <p
+              id="cancel-order-confirm-title"
+              className="text-sm sm:text-base font-corporativa font-black text-red-900"
+            >
+              ¿Confirmas cancelar el pedido {pendingCancelOrder.codigo_guia}?
+            </p>
+            <p className="text-xs text-red-800">
+              Esta acción restaurará automáticamente el inventario de sus productos en MySQL y no podrá revertirse.
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPendingCancelOrder(null)}
+              className="min-h-[48px] px-4 py-2 rounded-xl bg-white border border-zinc-200 text-xs font-corporativa font-bold text-marca-negro"
+            >
+              Mantener Pedido
+            </button>
+            <button
+              type="button"
+              disabled={updatingId === pendingCancelOrder.id_pedido}
+              onClick={() => executeStatusUpdate(pendingCancelOrder, 'Cancelado')}
+              className="min-h-[48px] px-5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-corporativa font-black uppercase tracking-wider"
+            >
+              Sí, Cancelar Guía
+            </button>
+          </div>
         </div>
       )}
 

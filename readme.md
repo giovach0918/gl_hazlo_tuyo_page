@@ -33,6 +33,7 @@ Evolucionada a una arquitectura **Monorepo Full-Stack** que conecta una **SPA en
 | **Backend API REST** | Node.js · Express 4 · `mysql2/promise` · `helmet` · `cors` · `dotenv` |
 | **Seguridad** | `bcryptjs` (salt rounds ≥ 10) · `jsonwebtoken` (JWT) · Rate-limit IP + Lockout login · RBAC (`cliente` / `despachador` / `admin`) |
 | **Base de Datos** | MySQL 8.4 (`InnoDB`, `utf8mb4_0900_ai_ci`) — esquema `gl_hazlo_tuyo` |
+| **Pruebas Unitarias** | `node:test` (`backend/tests/` · 21 tests) · `Vitest` + `React Testing Library` (`frontend/src/__tests__/` · 18 tests) |
 | **Documentación API** | `swagger-jsdoc` · `swagger-ui-express` (`/api-docs`) · Postman v2.1 · Markdown + `.http` |
 
 ---
@@ -48,17 +49,19 @@ gl_hazlo_tuyo_page/
 │   └── 03_migracion_seguridad_operacion.sql # Suspensión de cuentas, rol despachador, lockout login y `direccion_cliente`
 │
 ├── backend/                               # API REST Node.js + Express en capas estrictas
-│   ├── .env.example                       # Plantilla segura de variables de entorno
+│   ├── .env.example                       # Plantilla de variables para development y production
+│   ├── .env.test.example                  # Plantilla aislada para ambiente de pruebas (`NODE_ENV=test`)
 │   ├── package.json
 │   ├── server.js                          # Punto de arranque HTTP (:3000)
+│   ├── tests/                             # Suite unitaria por módulo (`node --test`)
 │   ├── docs/
 │   │   ├── API_DOCUMENTATION.md           # Referencia completa de endpoints y contratos JSON
 │   │   ├── postman_collection.json        # Colección Postman v2.1 ({{baseUrl}}, {{token}}, ejemplos JSON)
 │   │   └── pruebas_api.http               # Casos de prueba HTTP listos para ejecutar
 │   └── src/
 │       ├── app.js                         # Middlewares globales, rutas /api y Swagger /api-docs
-│       ├── config/                        # env.js, db.js (pool MySQL2), swagger.js
-│       ├── middlewares/                   # auth, optionalAuth, role y manejador central de errores
+│       ├── config/                        # env.js (multi-ambiente), db.js (pool MySQL2), swagger.js
+│       ├── middlewares/                   # auth, optionalAuth, role, rateLimit y errorHandler
 │       ├── models/                        # Capa de acceso a datos (SOLO SQL parametrizado)
 │       ├── services/                      # Reglas de negocio y transacciones ACID
 │       ├── controllers/                   # Capa HTTP (req/res con JSON uniforme)
@@ -66,18 +69,23 @@ gl_hazlo_tuyo_page/
 │       └── utils/                         # apiResponse, password (bcrypt), jwt y generador de guías
 │
 ├── frontend/                              # Aplicación SPA React 18 + Vite + Tailwind CSS
+│   ├── .env.example                       # Configuración de VITE_API_URL (/api en dev o URL prod)
 │   ├── index.html
-│   ├── vite.config.js                     # Servidor :5173 + proxy '/api' -> http://localhost:3000
+│   ├── vite.config.js                     # Servidor :5173 + proxy '/api' + entorno Vitest jsdom
 │   ├── tailwind.config.js
 │   ├── public/assets/                     # Recursos gráficos estáticos servidos en /assets/*
 │   └── src/
-│       ├── components/                    # common/, cart/, home/, product/
-│       ├── context/                       # AuthContext.jsx y CartContext.jsx
+│       ├── __tests__/                     # Suite unitaria modular (Vitest + Testing Library)
+│       ├── components/                    # common/ (ProtectedRoute, SessionNoticeBanner), admin/, cart/, home/, product/
+│       ├── context/                       # AuthContext.jsx (exp timer + avisos) y CartContext.jsx
 │       ├── hooks/                         # useAuth, useCart, useProducts, useCategories, useCarousel
 │       ├── pages/                         # Home, Category, ProductDetail, Login, Register, Account, Checkout, Legal, Admin, 404
-│       ├── services/                      # apiClient (Bearer token) + servicios por entidad
-│       └── utils/                         # formatCurrency, cn, ScrollToTop
+│       ├── services/                      # apiClient (Bearer + 401/403) + servicios por entidad
+│       └── utils/                         # formatCurrency, cn, jwt, ScrollToTop
 │
+├── docs/
+│   └── AMBIENTES_Y_DESPLIEGUE.md          # Matriz de ambientes (dev/test/prod), variables, npm test y build
+├── package.json                           # Orquestador raíz (`npm test` y `npm run build`)
 ├── orquestacion.md                        # Gobierno de arquitectura y fronteras WebArchitect-AI
 └── readme.md                              # Documentación general del Monorepo
 ```
@@ -132,7 +140,18 @@ npm install
 npm run dev
 ```
 * **Tienda Web:** `http://localhost:5173`
-* **Build de producción:** `cd frontend && npm run build` (genera `frontend/dist/`)
+* **Build de producción:** `npm run build` desde la raíz (o `cd frontend && npm run build`, genera `frontend/dist/`)
+
+### 5. Ejecutar Pruebas Unitarias y Consultar Ambientes (`dev` · `test` · `prod`)
+```bash
+# Desde la raíz del monorepo: ejecuta las 39 pruebas unitarias (Backend + Frontend)
+npm test
+
+# O por capa independiente:
+npm run test:backend
+npm run test:frontend
+```
+Consulta la matriz completa de variables por entorno y checklist de despliegue en [docs/AMBIENTES_Y_DESPLIEGUE.md](docs/AMBIENTES_Y_DESPLIEGUE.md).
 
 ---
 

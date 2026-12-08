@@ -59,6 +59,7 @@ export function AdminCatalogTab({
   const [subTab, setSubTab] = useState('productos'); // 'productos' | 'categorias' | 'cupones'
   const [feedback, setFeedback] = useState({ type: '', text: '' });
   const [busy, setBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null); // { kind, id, label }
 
   // --- Estado Productos ---
   const [productSearch, setProductSearch] = useState('');
@@ -167,31 +168,12 @@ export function AdminCatalogTab({
     }
   };
 
-  const handleDeleteProduct = async (prod) => {
-    if (
-      typeof window !== 'undefined' &&
-      !window.confirm(`¿Eliminar el producto "${prod.name}" (${prod.sku_producto})?`)
-    ) {
-      return;
-    }
-
-    setBusy(true);
-    setFeedback({ type: '', text: '' });
-    try {
-      await productService.deleteProduct(prod.sku_producto);
-      setFeedback({
-        type: 'success',
-        text: `Producto ${prod.sku_producto} eliminado correctamente.`,
-      });
-      await onCatalogChanged?.();
-    } catch (err) {
-      setFeedback({
-        type: 'error',
-        text: err?.message || 'No fue posible eliminar el producto.',
-      });
-    } finally {
-      setBusy(false);
-    }
+  const handleDeleteProduct = (prod) => {
+    setPendingDelete({
+      kind: 'producto',
+      id: prod.sku_producto,
+      label: `el producto "${prod.name}" (${prod.sku_producto})`,
+    });
   };
 
   // ================= CATEGORÍAS =================
@@ -247,28 +229,12 @@ export function AdminCatalogTab({
     }
   };
 
-  const handleDeleteCategory = async (cat) => {
-    if (
-      typeof window !== 'undefined' &&
-      !window.confirm(`¿Eliminar la categoría "${cat.name}"?`)
-    ) {
-      return;
-    }
-
-    setBusy(true);
-    setFeedback({ type: '', text: '' });
-    try {
-      await categoryService.deleteCategory(cat.id_categoria);
-      setFeedback({ type: 'success', text: `Categoría "${cat.name}" eliminada.` });
-      await onCatalogChanged?.();
-    } catch (err) {
-      setFeedback({
-        type: 'error',
-        text: err?.message || 'No se pudo eliminar la categoría.',
-      });
-    } finally {
-      setBusy(false);
-    }
+  const handleDeleteCategory = (cat) => {
+    setPendingDelete({
+      kind: 'categoria',
+      id: cat.id_categoria,
+      label: `la categoría "${cat.name}"`,
+    });
   };
 
   // ================= CUPONES =================
@@ -353,23 +319,37 @@ export function AdminCatalogTab({
     }
   };
 
-  const handleDeleteCoupon = async (c) => {
-    if (
-      typeof window !== 'undefined' &&
-      !window.confirm(`¿Eliminar definitivamente el cupón "${c.codigo}"?`)
-    ) {
-      return;
-    }
+  const handleDeleteCoupon = (c) => {
+    setPendingDelete({
+      kind: 'cupon',
+      id: c.id_cupon,
+      label: `el cupón "${c.codigo}"`,
+    });
+  };
+
+  const executePendingDelete = async () => {
+    if (!pendingDelete) return;
+    const target = pendingDelete;
+    setPendingDelete(null);
     setBusy(true);
     setFeedback({ type: '', text: '' });
+
     try {
-      await couponService.deleteCoupon(c.id_cupon);
-      setFeedback({ type: 'success', text: `Cupón ${c.codigo} eliminado.` });
+      if (target.kind === 'producto') {
+        await productService.deleteProduct(target.id);
+        setFeedback({ type: 'success', text: `Producto ${target.id} eliminado correctamente.` });
+      } else if (target.kind === 'categoria') {
+        await categoryService.deleteCategory(target.id);
+        setFeedback({ type: 'success', text: 'Categoría eliminada correctamente.' });
+      } else if (target.kind === 'cupon') {
+        await couponService.deleteCoupon(target.id);
+        setFeedback({ type: 'success', text: 'Cupón eliminado correctamente.' });
+      }
       await onCatalogChanged?.();
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err?.message || 'No se pudo eliminar el cupón.',
+        text: err?.message || 'No fue posible completar la eliminación.',
       });
     } finally {
       setBusy(false);
@@ -413,6 +393,43 @@ export function AdminCatalogTab({
           }`}
         >
           {feedback.text}
+        </div>
+      )}
+
+      {pendingDelete && (
+        <div
+          role="alertdialog"
+          aria-labelledby="catalog-delete-confirm-title"
+          className="bg-red-50 border-2 border-red-200 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
+        >
+          <div className="space-y-0.5">
+            <p
+              id="catalog-delete-confirm-title"
+              className="text-sm sm:text-base font-corporativa font-black text-red-900"
+            >
+              ¿Confirmas eliminar {pendingDelete.label}?
+            </p>
+            <p className="text-xs text-red-800">
+              Si el registro tiene pedidos históricos asociados, MySQL protegerá la integridad referencial.
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPendingDelete(null)}
+              className="min-h-[48px] px-4 py-2 rounded-xl bg-white border border-zinc-200 text-xs font-corporativa font-bold text-marca-negro"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={executePendingDelete}
+              className="min-h-[48px] px-5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-corporativa font-black uppercase tracking-wider"
+            >
+              Confirmar Eliminación
+            </button>
+          </div>
         </div>
       )}
 
